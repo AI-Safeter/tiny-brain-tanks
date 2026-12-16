@@ -1,5 +1,5 @@
 const fs=require('fs');const ck=JSON.parse(fs.readFileSync('ckpts.json'));
-// smooth fitness, then pick 4 snapshots (Easy, Medium, Hard, Godmode), the first as strong as the old level 6 at evenly spaced skill levels
+// smooth fitness, then pick 4 snapshots (Easy, Medium, Hard, Extreme Hard), the first as strong as the old level 6 at evenly spaced skill levels
 const sm=ck.map((c,i)=>{const a=ck.slice(Math.max(0,i-2),i+3);return a.reduce((s,x)=>s+x.f,0)/a.length;});
 let best=0;sm.forEach((v,i)=>{if(i>20&&v>sm[best])best=i;});
 const lo=0.70,hi=sm[best],picks=[];const NL=4;
