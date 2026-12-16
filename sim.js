@@ -1,11 +1,11 @@
-// Deterministic tank battle simulation (2 or 3 tanks, free-for-all) + 250-parameter policy network.
+// Deterministic tank battle simulation (2 or 3 tanks, free-for-all) + 500-parameter policy network.
 // Shared by the trainer (Node) and the game (browser).
 (function (root) {
   'use strict';
   var C = {
     W: 960, H: 600, R: 17, SPEED: 150, TURN: 3.4, TURRET: 7, BSPEED: 430,
     RELOAD: 0.5, BLIFE: 2.4, BOUNCE: 1, HP: 5, DT: 1 / 60, MAXB: 5,
-    NI: 19, NH: 10, NO: 5, NP: 250, RAY: 160, SHIELD: 2, SHCD: 10, CRATE: 2
+    NI: 19, NH: 20, NO: 5, NP: 500, RAY: 160, SHIELD: 2, SHCD: 10, CRATE: 2
   };
   // w: solid walls [x,y,w,h]. c: crates [x,y] (40x40, break after 2 hits).
   var MAPS = [
@@ -251,7 +251,7 @@
     return out;
   }
 
-  // p: 250 params = W1[10x19] b1[10] W2[5x10]. Fills hid (10) and outv (5).
+  // p: 500 params = W1[20x19] b1[20] W2[5x20]. Fills hid (20) and outv (5).
   function forward(p, x, hid, outv) {
     var NI = C.NI, NH = C.NH, NO = C.NO, k = 0, i, j, s;
     for (i = 0; i < NH; i++) { s = 0; for (j = 0; j < NI; j++) s += p[k++] * x[j]; hid[i] = s; }
@@ -284,6 +284,17 @@
     act.aim = clamp(wrap(ang - t.t) / (C.TURRET * C.DT), -1, 1);
   }
 
-  var api = { C: C, MAPS: MAPS, wrap: wrap, clamp: clamp, rng: rng, newGame: newGame, alive: alive, step: step, observe: observe, forward: forward, makePolicy: makePolicy, driveToward: driveToward, aimToward: aimToward, los: los, ray: ray, circHit: circHit };
+  // Widen a 250-parameter (10 hidden) policy to 500 (20 hidden). The new neurons start silent, so it plays identically.
+  function widen(p) {
+    var q = [], i, j;
+    for (i = 0; i < 190; i++) q.push(p[i]);
+    for (i = 0; i < 190; i++) q.push(0);
+    for (i = 0; i < 10; i++) q.push(p[190 + i]);
+    for (i = 0; i < 10; i++) q.push(0);
+    for (i = 0; i < 5; i++) { for (j = 0; j < 10; j++) q.push(p[200 + i * 10 + j]); for (j = 0; j < 10; j++) q.push(0); }
+    return q;
+  }
+
+  var api = { widen: widen, C: C, MAPS: MAPS, wrap: wrap, clamp: clamp, rng: rng, newGame: newGame, alive: alive, step: step, observe: observe, forward: forward, makePolicy: makePolicy, driveToward: driveToward, aimToward: aimToward, los: los, ray: ray, circHit: circHit };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SIM = api;
 })(typeof self !== 'undefined' ? self : this);

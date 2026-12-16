@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Tiny Brain Tanks</title>
-<meta name="claude:search" content="Tiny Brain Tanks is a top-down tank duel game where the player fights a bot driven by a neural network with exactly 250 parameters. Play one against one or a three-way free-for-all with breakable crates. Four difficulty levels, Easy to Extreme Hard, pit you against snapshots of the bot from earlier and later in its training, and a side panel shows the network firing live. It looks like a lab notebook: graph paper, ink outlines, a blue tank against a pink one. Also a tank battle, tank war, or human versus AI arena shooter.">
+<meta name="claude:search" content="Tiny Brain Tanks is a top-down tank duel game where the player fights a bot driven by a neural network with exactly 500 parameters. Play one against one or a three-way free-for-all with breakable crates. Four difficulty levels, Easy to Extreme Hard, pit you against snapshots of the bot from earlier and later in its training, and a side panel shows the network firing live. It looks like a lab notebook: graph paper, ink outlines, a blue tank against a pink one. Also a tank battle, tank war, or human versus AI arena shooter.">
 <style>
 /*FONTS*/
 :root{
@@ -361,7 +361,7 @@ function drawBrain(){
   text('BOT BRAIN', PX+18, 42, '20px '+DISPLAY, COL.ink);
   text(names[1], VW-18, 41, '600 12px '+MONO, COL.bot, 'right');
   var xi = PX+128, xh = PX+188, xo = PX+242, y0 = 86, i, j, k = 0, w, s, p = bot.p, x = bot.x, h = bot.h, o = bot.o;
-  function yi(n){ return y0 + n*22.5; } function yh(n){ return y0 + 4 + n*44; } function yo(n){ return y0 + 44 + n*74; }
+  function yi(n){ return y0 + n*22.5; } function yh(n){ return y0 + n*21.3; } function yo(n){ return y0 + 44 + n*74; }
   ctx.lineCap = 'butt';
   for (i=0;i<C.NH;i++) for (j=0;j<C.NI;j++){
     w = p[k++]; s = Math.abs(w*x[j]);
@@ -381,9 +381,9 @@ function drawBrain(){
     ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.5; ctx.stroke();
   }
   for (j=0;j<C.NI;j++){ node(xi, yi(j), x[j], 6); text(IN_LABELS[j], xi-13, yi(j)+3.5, '400 9.5px '+MONO, COL.ink, 'right'); }
-  for (j=0;j<C.NH;j++) node(xh, yh(j), h[j], 9);
+  for (j=0;j<C.NH;j++) node(xh, yh(j), h[j], 6.5);
   for (j=0;j<C.NO;j++){ node(xo, yo(j), o[j], 11); text(OUT_LABELS[j], xo, yo(j)+27, '600 10px '+MONO, j>=3 && o[j]>0 ? COL.bot : COL.ink, 'center'); }
-  text('250', PX+18, VH-24, '46px '+DISPLAY, COL.ink);
+  text('500', PX+18, VH-24, '46px '+DISPLAY, COL.ink);
   text('PARAMETERS', PX+140, VH-27, '600 12px '+MONO, COL.ink);
 }
 function drawOverlay(){

@@ -1,4 +1,4 @@
-// Trains the 250-parameter tank policy with a cross-entropy evolution strategy.
+// Trains the 500-parameter tank policy with a cross-entropy evolution strategy.
 // Opponents: scripted human-like bots with random skill + past champions (self-play).
 'use strict';
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
@@ -11,8 +11,8 @@ const EP_TICKS = 25 * 60;
 // ---- scripted opponent -----------------------------------------------------
 function makeScripted(rand, kind) {
   const x = new Float64Array(C.NI), info = {}, act = { thr: 0, turn: 0, aim: 0, fire: false, shield: false };
-  const skill = rand(), playerLike = rand() < 0.6, shThr = 0.45 + rand() * 0.4, shUse = rand() < 0.85;
-  const pref = 140 + rand() * 280, dodge = kind === 'turret' ? 0 : rand() * skill;
+  const expert = kind === 'expert', skill = expert ? 1 : 1 - Math.pow(rand(), 2), playerLike = expert || rand() < 0.8, shThr = 0.45 + rand() * 0.4, shUse = expert || rand() < 0.9;
+  const pref = 140 + rand() * 280, dodge = kind === 'turret' ? 0 : playerLike ? skill : rand() * skill;
   const noiseAmp = playerLike ? 0 : 0.02 + (1 - skill) * 0.16, fireErr = playerLike ? 0.12 : 0.08 + rand() * 0.12;
   let strafe = rand() < 0.5 ? 1 : -1, strafeT = 0, noise = 0, noiseT = 0, detour = 0, detourT = 0;
   return {
@@ -93,7 +93,7 @@ if (!isMainThread) {
 
   const mkScs = (n, hofLen, r, allow3) => Array.from({ length: n }, () => {
     const three = allow3 && r() < 0.35;
-    const mkOpp = () => { const u = r(); return { kind: u < 0.12 ? 'turret' : (hofLen > 0 && u > 0.6 ? 'hof' : 'script'), hof: Math.floor(r() * hofLen) }; };
+    const mkOpp = () => { const u = r(); return { kind: u < 0.05 ? 'turret' : u < 0.3 ? 'expert' : (hofLen > 0 && u > 0.6 ? 'hof' : 'script'), hof: Math.floor(r() * hofLen) }; };
     let slots;
     if (three) { slots = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; } }
     else { const u = r(); slots = u < 0.35 ? [0, 1] : u < 0.7 ? [1, 0] : [[0, 2], [2, 0], [1, 2], [2, 1]][Math.floor(r() * 4)]; if (!allow3) slots = u < 0.5 ? [0, 1] : [1, 0]; }
@@ -103,11 +103,14 @@ if (!isMainThread) {
   const bench = mkScs(40, 0, benchR, false);
 
   (async () => {
-    let mean = new Float64Array(C.NP), sigma = new Float64Array(C.NP).fill(0.7);
-    const hof = [], ckpts = [], t0 = Date.now();
+    // warm start: the trained 500-parameter bot, widened to 500
+    const old = JSON.parse(fs.readFileSync(path.join(__dirname, 'ckpts250.json'))), GEN0 = old[old.length - 1].gen;
+    const oldBest = old.reduce((a, c) => (c.gen > 400 && c.f > a.f ? c : a), old[old.length - 1]);
+    let mean = Float64Array.from(S.widen(oldBest.p)), sigma = new Float64Array(C.NP).fill(0.1);
+    const hof = [Array.from(mean)], ckpts = [], t0 = Date.now();
     for (let gen = 0; gen <= GENS; gen++) {
       const b = (await runAll([Array.from(mean)], bench, []))[0];
-      ckpts.push({ gen, f: +b.f.toFixed(4), win: b.win, lose: b.lose, p: Array.from(mean, (v) => +v.toFixed(4)) });
+      ckpts.push({ gen: GEN0 + gen, f: +b.f.toFixed(4), win: b.win, lose: b.lose, p: Array.from(mean, (v) => +v.toFixed(4)) });
       if (gen % 10 === 0) console.log(`gen ${gen} bench f=${b.f.toFixed(3)} win=${b.win.toFixed(2)} lose=${b.lose.toFixed(2)} sigma=${(sigma.reduce((a, c) => a + c, 0) / C.NP).toFixed(3)} t=${((Date.now() - t0) / 1000).toFixed(0)}s`);
       if (gen === GENS) break;
       if (gen > 0 && gen % 15 === 0) { hof.push(Array.from(mean)); if (hof.length > 8) hof.splice(Math.floor(rand() * 4), 1); }
@@ -120,7 +123,7 @@ if (!isMainThread) {
       }
       const res = await runAll(pop, scs, hof);
       const idx = res.map((r, i) => i).sort((a, b2) => res[b2].f - res[a].f).slice(0, ELITE);
-      const extra = Math.max(0.01, 0.12 - gen * 0.0008);
+      const extra = Math.max(0.01, 0.03 - gen * 0.0001);
       for (let j = 0; j < C.NP; j++) {
         let m = 0; for (const i of idx) m += pop[i][j]; m /= ELITE;
         let v = 0; for (const i of idx) v += (pop[i][j] - m) ** 2; v /= ELITE;

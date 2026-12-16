@@ -1,6 +1,6 @@
 # Tiny Brain Tanks
 
-Top-down tank battle (1:1 or a 1:1:1 free-for-all) against bots driven by a neural network with exactly 250 parameters (19 inputs, 10 hidden, 5 outputs).
+Top-down tank battle (1:1 or a 1:1:1 free-for-all) against bots driven by a neural network with exactly 500 parameters (19 inputs, 20 hidden, 5 outputs).
 
 - `index.html` — the built game, a single self-contained file. Open it in a browser.
 - `sim.js` — deterministic simulation and the policy network, shared by game and trainer.
