@@ -10,10 +10,10 @@ const EP_TICKS = 25 * 60;
 
 // ---- scripted opponent -----------------------------------------------------
 function makeScripted(rand, kind) {
-  const x = new Float64Array(C.NI), info = {}, act = { thr: 0, turn: 0, aim: 0, fire: false };
-  const skill = rand();
+  const x = new Float64Array(C.NI), info = {}, act = { thr: 0, turn: 0, aim: 0, fire: false, shield: false };
+  const skill = rand(), playerLike = rand() < 0.6, shThr = 0.45 + rand() * 0.4, shUse = rand() < 0.85;
   const pref = 140 + rand() * 280, dodge = kind === 'turret' ? 0 : rand() * skill;
-  const noiseAmp = 0.02 + (1 - skill) * 0.16, fireErr = 0.08 + rand() * 0.12;
+  const noiseAmp = playerLike ? 0 : 0.02 + (1 - skill) * 0.16, fireErr = playerLike ? 0.12 : 0.08 + rand() * 0.12;
   let strafe = rand() < 0.5 ? 1 : -1, strafeT = 0, noise = 0, noiseT = 0, detour = 0, detourT = 0;
   return {
     act(g, i) {
@@ -36,6 +36,7 @@ function makeScripted(rand, kind) {
       if (want === null) { act.thr = 0; act.turn = 0; } else S.driveToward(t, want, act);
       S.aimToward(t, info.aimAng + noise, act);
       act.fire = info.see && Math.abs(info.aimErr + noise) < fireErr;
+      act.shield = shUse && info.bu > shThr;
       return act;
     }
   };

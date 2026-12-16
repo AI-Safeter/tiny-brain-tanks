@@ -35,8 +35,8 @@ var LEVELS = /*LEVELS*/[];
 var C = SIM.C, VW = 1240, VH = 640, AY = 40, AW = 960, AH = 600, PX = 960;
 var COL = { paper:'#EEF2F5', grid:'#D6DFE7', grid2:'#BCC9D5', ink:'#14213D', you:'#2356F6', bot:'#F0386B', hi:'#FFC933', dim:'#6B7A90' };
 var DISPLAY = '"Bowlby One",Impact,"Arial Black",sans-serif', MONO = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
-var IN_LABELS = ['enemy left/right','enemy ahead','aim error','distance','line of sight','shell left/right','shell ahead','shell side','wall ahead','wall left','wall right'];
-var OUT_LABELS = ['drive','steer','turret','fire'];
+var IN_LABELS = ['enemy left/right','enemy ahead','aim error','distance','line of sight','shell left/right','shell ahead','shell side','wall ahead','wall left','wall right','my shield ready','enemy shield up'];
+var OUT_LABELS = ['drive','steer','turret','fire','shield'];
 
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d'), wrapEl = document.getElementById('wrap');
 var scale = 1;
@@ -348,7 +348,7 @@ function drawBrain(){
   text('THE BOT’S BRAIN', PX+18, 52, '18px '+DISPLAY, COL.ink);
   text('live, every weight drawn', PX+18, 70, '400 10px '+MONO, COL.dim);
   var xi = PX+124, xh = PX+184, xo = PX+232, y0 = 98, i, j, k = 0, p = bot.p, x = bot.x, h = bot.h, o = bot.o;
-  function yi(n){ return y0 + n*23; } function yh(n){ return y0 + 22 + n*37; } function yo(n){ return y0 + 46 + n*46; }
+  function yi(n){ return y0 + n*20; } function yh(n){ return y0 + 32 + n*44; } function yo(n){ return y0 + 22 + n*47; }
   ctx.lineCap = 'butt';
   for (i=0;i<C.NH;i++) for (j=0;j<C.NI;j++){
     var w = p[k++], s = Math.abs(w*x[j]);
@@ -369,10 +369,10 @@ function drawBrain(){
   }
   for (j=0;j<C.NI;j++){ node(xi, yi(j), x[j], 6); text(IN_LABELS[j], xi-12, yi(j)+3, '400 9.5px '+MONO, COL.ink, 'right'); }
   for (j=0;j<C.NH;j++) node(xh, yh(j), h[j], 8);
-  for (j=0;j<C.NO;j++){ node(xo, yo(j), o[j], 8); text(OUT_LABELS[j], xo, yo(j)+22, '600 9.5px '+MONO, j===3 && o[3]>0 ? COL.bot : COL.ink, 'center'); }
+  for (j=0;j<C.NO;j++){ node(xo, yo(j), o[j], 8); text(OUT_LABELS[j], xo, yo(j)+22, '600 9.5px '+MONO, j>=3 && o[j]>0 ? COL.bot : COL.ink, 'center'); }
   var y = 372;
   ctx.fillStyle = COL.ink; ctx.fillRect(PX+18, y, VW-PX-36, 1.5);
-  text('11 inputs → 6 neurons → 4 outputs', PX+18, y+20, '400 10px '+MONO, COL.dim);
+  text('13 inputs → 5 neurons → 5 outputs', PX+18, y+20, '400 10px '+MONO, COL.dim);
   text('100', PX+18, y+66, '40px '+DISPLAY, COL.ink);
   text('parameters.', PX+112, y+50, '600 11px '+MONO, COL.ink); text('That is all of it.', PX+112, y+65, '400 11px '+MONO, COL.ink);
   y += 92;
@@ -400,7 +400,7 @@ function drawOverlay(){
     text('LEVEL '+(level+1)+' OF '+LEVELS.length, c.cx, c.y+32, '600 12px '+MONO, COL.dim, 'center');
     text(genName(L), c.cx, c.y+88, '52px '+DISPLAY, COL.bot, 'center');
     wrapText(L.gen === 0 ? 'Untrained. Every weight is still zero.' : 'Trained for '+L.gen+' generations. Beats its sparring partners '+Math.round(L.win*100)+'% of the time.', c.cx, c.y+118, 370, 17, '400 12px '+MONO, COL.ink);
-    text('First to 5 hits. Your gun aims and fires itself.', c.cx, c.y+160, '400 11px '+MONO, COL.dim, 'center');
+    text('First to 5 hits. Guns are automatic. Both tanks have a shield.', c.cx, c.y+160, '400 11px '+MONO, COL.dim, 'center');
     ctx.fillStyle = COL.hi; ctx.fillRect(c.x, c.y+186, 440*Math.min(1, stateT/2.6), 10);
     ctx.strokeStyle = COL.ink; ctx.lineWidth = 2.5; ctx.strokeRect(c.x, c.y, 440, 196);
   } else if (state === 'won' || state === 'lost') {

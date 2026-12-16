@@ -5,7 +5,7 @@
   var C = {
     W: 960, H: 600, R: 17, SPEED: 150, TURN: 3.4, TURRET: 7, BSPEED: 430,
     RELOAD: 0.5, BLIFE: 2.4, BOUNCE: 1, HP: 5, DT: 1 / 60, MAXB: 5,
-    NI: 11, NH: 6, NO: 4, NP: 100, RAY: 160, SHIELD: 2, SHCD: 10
+    NI: 13, NH: 5, NO: 5, NP: 100, RAY: 160, SHIELD: 2, SHCD: 10
   };
   var MAPS = [
     [[440, 260, 80, 80]],
@@ -152,7 +152,7 @@
     g.time += DT;
   }
 
-  // 11 observations for tank i. Also returns raw helpers in `info`.
+  // 13 observations for tank i. Also returns raw helpers in `info`.
   function observe(g, i, out, info) {
     var t = g.tanks[i], e = g.tanks[1 - i], walls = g.walls;
     var dx = e.x - t.x, dy = e.y - t.y, dist = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -186,11 +186,13 @@
     out[8] = 1 - ray(walls, t.x, t.y, t.a) / C.RAY;
     out[9] = 1 - ray(walls, t.x, t.y, t.a + 0.7) / C.RAY;
     out[10] = 1 - ray(walls, t.x, t.y, t.a - 0.7) / C.RAY;
+    out[11] = t.shcd <= 0 ? 1 : 1 - 2 * t.shcd / C.SHCD;
+    out[12] = e.sh > 0 ? 1 : -1;
     if (info) { info.dist = dist; info.bear = bear; info.aimErr = aimErr; info.aimAng = aimAng; info.see = see; info.bu = bu; info.ba = bu > 0 ? Math.atan2(bby, bbx) : 0; info.bside = bside; }
     return out;
   }
 
-  // p: 100 params = W1[6x11] b1[6] W2[4x6] b2[4]. Fills hid (6) and outv (4).
+  // p: 100 params = W1[5x13] b1[5] W2[5x5] b2[5]. Fills hid (5) and outv (5).
   function forward(p, x, hid, outv) {
     var NI = C.NI, NH = C.NH, NO = C.NO, k = 0, i, j, s;
     for (i = 0; i < NH; i++) { s = 0; for (j = 0; j < NI; j++) s += p[k++] * x[j]; hid[i] = s; }
@@ -200,13 +202,13 @@
   }
   function makePolicy(p) {
     var x = new Float64Array(C.NI), h = new Float64Array(C.NH), o = new Float64Array(C.NO);
-    var act = { thr: 0, turn: 0, aim: 0, fire: false };
+    var act = { thr: 0, turn: 0, aim: 0, fire: false, shield: false };
     return {
       x: x, h: h, o: o, p: p,
       act: function (g, i) {
         observe(g, i, x, null);
         forward(p, x, h, o);
-        act.thr = o[0]; act.turn = o[1]; act.aim = o[2]; act.fire = o[3] > 0;
+        act.thr = o[0]; act.turn = o[1]; act.aim = o[2]; act.fire = o[3] > 0; act.shield = o[4] > 0;
         return act;
       }
     };
