@@ -165,7 +165,7 @@ canvas{display:block;background:var(--paper);box-shadow:0 0 0 2px var(--ink),6px
       if (t.shcd > 0) t.shcd -= DT;
       if (a.shield && t.shcd <= 0) { t.sh = C.SHIELD; t.shcd = C.SHCD; if (g.events) g.events.push({ k: 'shield', x: t.x, y: t.y, o: i }); }
       if (a.fire && t.cd <= 0 && t.nb < C.MAXB && t.sh <= 0) { // no firing from behind a shield
-        t.cd = C.RELOAD; t.shots++;
+        t.cd = t.rl || C.RELOAD; t.shots++; // t.rl: optional per-tank reload time
         var mx = t.x + Math.cos(t.t) * (C.R + 3), my = t.y + Math.sin(t.t) * (C.R + 3);
         if (!pointHit(walls, mx, my)) {
           g.bullets.push({ x: mx, y: my, vx: Math.cos(t.t) * C.BSPEED, vy: Math.sin(t.t) * C.BSPEED, o: i, life: C.BLIFE, bn: C.BOUNCE });
@@ -452,6 +452,7 @@ function startLevel(){
   var idx = mode === 3 ? [level, Math.max(0, level-1)] : [level];
   pols = [null].concat(idx.map(function(i){ return SIM.makePolicy(LEVELS[i].p); }));
   names = ['YOU'].concat(idx.map(function(i){ return genName(LEVELS[i]); }));
+  idx.forEach(function(lv, k){ if (lv >= 2) g.tanks[k+1].rl = C.RELOAD / 1.2; }); // bots from Hard up fire 1.2x faster
   bot = pols[1]; parts = []; shake = 0;
   buildMap(g.walls); state = 'intro'; stateT = 0;
   touchMove = null;

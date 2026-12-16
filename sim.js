@@ -132,7 +132,7 @@
       if (t.shcd > 0) t.shcd -= DT;
       if (a.shield && t.shcd <= 0) { t.sh = C.SHIELD; t.shcd = C.SHCD; if (g.events) g.events.push({ k: 'shield', x: t.x, y: t.y, o: i }); }
       if (a.fire && t.cd <= 0 && t.nb < C.MAXB && t.sh <= 0) { // no firing from behind a shield
-        t.cd = C.RELOAD; t.shots++;
+        t.cd = t.rl || C.RELOAD; t.shots++; // t.rl: optional per-tank reload time
         var mx = t.x + Math.cos(t.t) * (C.R + 3), my = t.y + Math.sin(t.t) * (C.R + 3);
         if (!pointHit(walls, mx, my)) {
           g.bullets.push({ x: mx, y: my, vx: Math.cos(t.t) * C.BSPEED, vy: Math.sin(t.t) * C.BSPEED, o: i, life: C.BLIFE, bn: C.BOUNCE });

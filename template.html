@@ -152,6 +152,7 @@ function startLevel(){
   var idx = mode === 3 ? [level, Math.max(0, level-1)] : [level];
   pols = [null].concat(idx.map(function(i){ return SIM.makePolicy(LEVELS[i].p); }));
   names = ['YOU'].concat(idx.map(function(i){ return genName(LEVELS[i]); }));
+  idx.forEach(function(lv, k){ if (lv >= 2) g.tanks[k+1].rl = C.RELOAD / 1.2; }); // bots from Hard up fire 1.2x faster
   bot = pols[1]; parts = []; shake = 0;
   buildMap(g.walls); state = 'intro'; stateT = 0;
   touchMove = null;
