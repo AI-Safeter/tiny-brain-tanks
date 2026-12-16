@@ -43,30 +43,31 @@ function makeScripted(rand, kind) {
 }
 
 // ---- one episode -----------------------------------------------------------
-// sc: {seed, map, swap, kind:'turret'|'script'|'hof', hof:index}
+// sc: {seed, map, slots:[spawn per tank], opp:[{kind:'turret'|'script'|'hof', hof:index}]}. Tank 0 is the learner.
 function episode(params, sc, hof) {
   const rand = S.rng(sc.seed);
-  const g = S.newGame(sc.map, sc.swap, rand);
+  const g = S.newGame(sc.map, sc.slots, rand);
   const me = S.makePolicy(params);
-  const opp = sc.kind === 'hof' ? S.makePolicy(hof[sc.hof]) : makeScripted(rand, sc.kind);
-  const acts = [null, null];
+  const opps = sc.opp.map((o) => o.kind === 'hof' ? S.makePolicy(hof[o.hof]) : makeScripted(rand, o.kind));
+  const acts = new Array(g.tanks.length);
   let aimTicks = 0, moved = 0, n = 0;
-  const A = g.tanks[0], B = g.tanks[1];
-  while (n < EP_TICKS && A.hp > 0 && B.hp > 0) {
+  const A = g.tanks[0];
+  while (n < EP_TICKS && A.hp > 0 && S.alive(g) > 1) {
     acts[0] = me.act(g, 0);
-    acts[1] = opp.act(g, 1);
+    for (let k = 0; k < opps.length; k++) acts[k + 1] = opps[k].act(g, k + 1);
     if (me.x[4] > 0 && Math.abs(me.x[2]) < 0.04) aimTicks++;
     S.step(g, acts);
     moved += Math.abs(A.vx) + Math.abs(A.vy) > 40 ? 1 : 0;
     n++;
   }
-  let f = (A.hits - B.hits) / C.HP;
-  if (B.hp <= 0) f += 0.5 + 0.3 * (1 - n / EP_TICKS);
+  const won = A.hp > 0 && S.alive(g) === 1;
+  let f = (A.hits - (C.HP - A.hp)) / C.HP;
+  if (won) f += 0.5 + 0.3 * (1 - n / EP_TICKS);
   else if (A.hp <= 0) f -= 0.5;
   f += 0.15 * aimTicks / n + 0.05 * moved / n;
   // discourage spraying: accuracy term
   if (A.shots > 0) f += 0.1 * A.hits / A.shots;
-  return { f, win: B.hp <= 0 ? 1 : 0, lose: A.hp <= 0 ? 1 : 0 };
+  return { f, win: won ? 1 : 0, lose: A.hp <= 0 ? 1 : 0 };
 }
 function evaluate(params, scs, hof) {
   let f = 0, w = 0, l = 0;
@@ -80,7 +81,7 @@ if (!isMainThread) {
     parentPort.postMessage(out);
   });
 } else {
-  const GENS = +process.argv[2] || 250, POP = 120, ELITE = 24, EPS = 10, NW = 4;
+  const GENS = +process.argv[2] || 250, POP = 120, ELITE = 24, EPS = 12, NW = 4;
   const rand = S.rng(20261216);
   const gauss = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
   const workers = Array.from({ length: NW }, () => new Worker(__filename));
@@ -90,13 +91,16 @@ if (!isMainThread) {
     w.postMessage({ pop: slice, scs, hof });
   }))).then((parts) => pop.map((_, i) => parts[i % NW][Math.floor(i / NW)]));
 
-  const mkScs = (n, hofLen, r) => Array.from({ length: n }, (_, k) => {
-    const u = r();
-    const kind = u < 0.12 ? 'turret' : (hofLen > 0 && u > 0.6 ? 'hof' : 'script');
-    return { seed: Math.floor(r() * 4e9), map: Math.floor(r() * S.MAPS.length), swap: r() < 0.5, kind, hof: Math.floor(r() * hofLen) };
+  const mkScs = (n, hofLen, r, allow3) => Array.from({ length: n }, () => {
+    const three = allow3 && r() < 0.35;
+    const mkOpp = () => { const u = r(); return { kind: u < 0.12 ? 'turret' : (hofLen > 0 && u > 0.6 ? 'hof' : 'script'), hof: Math.floor(r() * hofLen) }; };
+    let slots;
+    if (three) { slots = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; } }
+    else { const u = r(); slots = u < 0.35 ? [0, 1] : u < 0.7 ? [1, 0] : [[0, 2], [2, 0], [1, 2], [2, 1]][Math.floor(r() * 4)]; if (!allow3) slots = u < 0.5 ? [0, 1] : [1, 0]; }
+    return { seed: Math.floor(r() * 4e9), map: Math.floor(r() * S.MAPS.length), slots, opp: three ? [mkOpp(), mkOpp()] : [mkOpp()] };
   });
   const benchR = S.rng(777);
-  const bench = mkScs(40, 0, benchR);
+  const bench = mkScs(40, 0, benchR, false);
 
   (async () => {
     let mean = new Float64Array(C.NP), sigma = new Float64Array(C.NP).fill(0.7);
@@ -107,7 +111,7 @@ if (!isMainThread) {
       if (gen % 10 === 0) console.log(`gen ${gen} bench f=${b.f.toFixed(3)} win=${b.win.toFixed(2)} lose=${b.lose.toFixed(2)} sigma=${(sigma.reduce((a, c) => a + c, 0) / C.NP).toFixed(3)} t=${((Date.now() - t0) / 1000).toFixed(0)}s`);
       if (gen === GENS) break;
       if (gen > 0 && gen % 15 === 0) { hof.push(Array.from(mean)); if (hof.length > 8) hof.splice(Math.floor(rand() * 4), 1); }
-      const scs = mkScs(EPS, hof.length, rand);
+      const scs = mkScs(EPS, hof.length, rand, true);
       const pop = [];
       for (let i = 0; i < POP; i++) {
         const p = new Array(C.NP);

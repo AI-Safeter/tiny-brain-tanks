@@ -1,25 +1,30 @@
-// Deterministic tank duel simulation + 250-parameter policy network.
+// Deterministic tank battle simulation (2 or 3 tanks, free-for-all) + 250-parameter policy network.
 // Shared by the trainer (Node) and the game (browser).
 (function (root) {
   'use strict';
   var C = {
     W: 960, H: 600, R: 17, SPEED: 150, TURN: 3.4, TURRET: 7, BSPEED: 430,
     RELOAD: 0.5, BLIFE: 2.4, BOUNCE: 1, HP: 5, DT: 1 / 60, MAXB: 5,
-    NI: 19, NH: 10, NO: 5, NP: 250, RAY: 160, SHIELD: 2, SHCD: 10
+    NI: 19, NH: 10, NO: 5, NP: 250, RAY: 160, SHIELD: 2, SHCD: 10, CRATE: 2
   };
+  // w: solid walls [x,y,w,h]. c: crates [x,y] (40x40, break after 2 hits).
   var MAPS = [
-    [[440, 260, 80, 80]],
-    [[240, 150, 60, 60], [660, 150, 60, 60], [240, 390, 60, 60], [660, 390, 60, 60]],
-    [[300, 180, 30, 240], [630, 180, 30, 240]],
-    [[380, 285, 200, 30], [200, 120, 50, 50], [710, 430, 50, 50], [200, 430, 50, 50], [710, 120, 50, 50]],
-    [[465, 100, 30, 140], [465, 360, 30, 140], [200, 285, 120, 30], [640, 285, 120, 30]],
-    [[455, 130, 50, 50], [455, 420, 50, 50], [300, 275, 50, 50], [610, 275, 50, 50]],
-    [[250, 190, 460, 24], [250, 386, 460, 24]],
-    [[330, 0, 26, 240], [604, 360, 26, 240], [467, 240, 26, 120]],
-    [[220, 120, 40, 40], [460, 120, 40, 40], [700, 120, 40, 40], [220, 440, 40, 40], [460, 440, 40, 40], [700, 440, 40, 40], [340, 280, 40, 40], [580, 280, 40, 40]],
-    [[380, 200, 24, 200], [556, 200, 24, 200], [404, 288, 152, 24]],
-    [[180, 130, 120, 22], [180, 130, 22, 100], [660, 448, 120, 22], [758, 370, 22, 100], [660, 130, 120, 22], [758, 130, 22, 100], [180, 448, 120, 22], [180, 370, 22, 100]],
-    []
+    { w: [[440, 260, 80, 80]], c: [[300, 280], [620, 280], [460, 150], [460, 410]] },
+    { w: [[240, 150, 60, 60], [660, 150, 60, 60], [240, 390, 60, 60], [660, 390, 60, 60]], c: [[460, 280]] },
+    { w: [[300, 180, 30, 240], [630, 180, 30, 240]], c: [[460, 200], [460, 360]] },
+    { w: [[380, 285, 200, 30], [200, 120, 50, 50], [710, 430, 50, 50], [200, 430, 50, 50], [710, 120, 50, 50]], c: [] },
+    { w: [[465, 100, 30, 140], [465, 360, 30, 140], [200, 285, 120, 30], [640, 285, 120, 30]], c: [[340, 160], [580, 400]] },
+    { w: [[455, 130, 50, 50], [455, 420, 50, 50], [300, 275, 50, 50], [610, 275, 50, 50]], c: [[460, 280]] },
+    { w: [[250, 190, 460, 24], [250, 386, 460, 24]], c: [[400, 280], [520, 280]] },
+    { w: [[330, 0, 26, 240], [604, 360, 26, 240], [467, 240, 26, 120]], c: [[330, 250], [596, 310]] },
+    { w: [[220, 120, 40, 40], [460, 120, 40, 40], [700, 120, 40, 40], [220, 440, 40, 40], [460, 440, 40, 40], [700, 440, 40, 40]], c: [[340, 280], [580, 280]] },
+    { w: [[380, 200, 24, 200], [556, 200, 24, 200], [404, 288, 152, 24]], c: [[240, 280], [680, 280]] },
+    { w: [[180, 130, 120, 22], [180, 130, 22, 100], [660, 448, 120, 22], [758, 370, 22, 100], [660, 130, 120, 22], [758, 130, 22, 100], [180, 448, 120, 22], [180, 370, 22, 100]], c: [[460, 280]] },
+    { w: [], c: [[300, 180], [620, 180], [300, 380], [620, 380], [460, 280]] },
+    { w: [[400, 220, 30, 30], [530, 220, 30, 30], [400, 350, 30, 30], [530, 350, 30, 30]], c: [[460, 215], [460, 345], [395, 280], [525, 280]] },
+    { w: [[300, 140, 24, 170], [636, 290, 24, 170], [420, 150, 170, 24], [370, 426, 170, 24]], c: [[460, 280]] },
+    { w: [[200, 150, 180, 22], [580, 150, 180, 22], [390, 289, 180, 22], [200, 428, 180, 22], [580, 428, 180, 22]], c: [] },
+    { w: [], c: [[460, 130], [460, 190], [460, 250], [460, 310], [460, 370], [460, 430], [460, 490]] }
   ];
   var PI = Math.PI, TAU = PI * 2;
   function wrap(a) { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a; }
@@ -44,14 +49,16 @@
     }
     return false;
   }
-  function pointHit(walls, x, y) {
-    if (x < 0 || y < 0 || x > C.W || y > C.H) return true;
+  // -2: nothing, -1: arena edge, >=0: index of the wall hit
+  function hitIdx(walls, x, y) {
+    if (x < 0 || y < 0 || x > C.W || y > C.H) return -1;
     for (var i = 0; i < walls.length; i++) {
       var w = walls[i];
-      if (x >= w[0] && x <= w[0] + w[2] && y >= w[1] && y <= w[1] + w[3]) return true;
+      if (x >= w[0] && x <= w[0] + w[2] && y >= w[1] && y <= w[1] + w[3]) return i;
     }
-    return false;
+    return -2;
   }
+  function pointHit(walls, x, y) { return hitIdx(walls, x, y) !== -2; }
   // Segment vs axis-aligned rect (slab test).
   function segRect(x0, y0, x1, y1, w) {
     var dx = x1 - x0, dy = y1 - y0, t0 = 0, t1 = 1, a, b, t;
@@ -82,25 +89,40 @@
   function newTank(x, y, a) {
     return { x: x, y: y, a: a, t: a, vx: 0, vy: 0, hp: C.HP, cd: 0.4, nb: 0, shots: 0, hits: 0, flash: 0, sh: 0, shcd: 0 };
   }
-  // swap=false: tank 0 spawns left. jitter (0..1) randomises spawn rows.
-  function newGame(mapIdx, swap, rand) {
-    var jy = rand ? (rand() - 0.5) * 300 : 0, jy2 = rand ? (rand() - 0.5) * 300 : 0;
-    var L = newTank(80, 300 + jy, 0), Rt = newTank(880, 300 + jy2, PI);
-    return {
-      map: mapIdx, walls: MAPS[mapIdx], tanks: swap ? [Rt, L] : [L, Rt],
-      bullets: [], time: 0, events: null
-    };
+  // slots[i] = spawn point of tank i: 0 left, 1 right, 2 top. rand jitters the spawns.
+  function newGame(mapIdx, slots, rand) {
+    var m = MAPS[mapIdx], walls = [], i, tanks = [];
+    for (i = 0; i < m.w.length; i++) walls.push(m.w[i]);
+    for (i = 0; i < m.c.length; i++) walls.push([m.c[i][0], m.c[i][1], 40, 40, C.CRATE]);
+    for (i = 0; i < slots.length; i++) {
+      var j = rand ? rand() - 0.5 : 0;
+      tanks.push(slots[i] === 0 ? newTank(80, 300 + j * 300, 0) : slots[i] === 1 ? newTank(880, 300 + j * 300, PI) : newTank(480 + j * 200, 55, PI / 2));
+    }
+    return { map: mapIdx, walls: walls, tanks: tanks, bullets: [], time: 0, events: null };
+  }
+  function alive(g) { var n = 0; for (var i = 0; i < g.tanks.length; i++) if (g.tanks[i].hp > 0) n++; return n; }
+
+  // A shell struck wall idx. Returns true if that wall is a crate (the shell is spent).
+  function hitWall(g, b, idx) {
+    var w = idx >= 0 ? g.walls[idx] : null;
+    if (w && w[4]) {
+      w[4]--;
+      if (w[4] <= 0) { g.walls.splice(idx, 1); if (g.events) g.events.push({ k: 'crate', x: w[0] + 20, y: w[1] + 20 }); }
+      else if (g.events) g.events.push({ k: 'bounce', x: b.x, y: b.y });
+      return true;
+    }
+    return false;
   }
 
   function step(g, acts) {
-    var DT = C.DT, walls = g.walls, i, t, a;
-    for (i = 0; i < 2; i++) {
-      t = g.tanks[i]; a = acts[i];
+    var DT = C.DT, walls = g.walls, T = g.tanks, n = T.length, i, j, t, a, nx, ny, dx, dy;
+    for (i = 0; i < n; i++) {
+      t = T[i]; a = acts[i];
       if (t.hp <= 0) continue;
       var thr = clamp(a.thr, -1, 1), turn = clamp(a.turn, -1, 1), aim = clamp(a.aim, -1, 1);
       t.a = wrap(t.a + turn * C.TURN * DT);
       var sp = thr * C.SPEED * DT, ox = t.x, oy = t.y;
-      var nx = t.x + Math.cos(t.a) * sp, ny = t.y + Math.sin(t.a) * sp;
+      nx = t.x + Math.cos(t.a) * sp; ny = t.y + Math.sin(t.a) * sp;
       if (!circHit(walls, nx, t.y, C.R)) t.x = nx;
       if (!circHit(walls, t.x, ny, C.R)) t.y = ny;
       t.vx = (t.x - ox) / DT; t.vy = (t.y - oy) / DT;
@@ -120,49 +142,73 @@
       }
     }
     // keep tanks apart
-    var A = g.tanks[0], B = g.tanks[1];
-    var dx = B.x - A.x, dy = B.y - A.y, d = Math.sqrt(dx * dx + dy * dy);
-    if (d < C.R * 2 && d > 0.001 && A.hp > 0 && B.hp > 0) {
-      var push = (C.R * 2 - d) / 2, ux = dx / d, uy = dy / d;
-      if (!circHit(walls, A.x - ux * push, A.y - uy * push, C.R)) { A.x -= ux * push; A.y -= uy * push; }
-      if (!circHit(walls, B.x + ux * push, B.y + uy * push, C.R)) { B.x += ux * push; B.y += uy * push; }
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+      var A = T[i], B = T[j];
+      if (A.hp <= 0 || B.hp <= 0) continue;
+      dx = B.x - A.x; dy = B.y - A.y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < C.R * 2 && d > 0.001) {
+        var push = (C.R * 2 - d) / 2, ux = dx / d, uy = dy / d;
+        if (!circHit(walls, A.x - ux * push, A.y - uy * push, C.R)) { A.x -= ux * push; A.y -= uy * push; }
+        if (!circHit(walls, B.x + ux * push, B.y + uy * push, C.R)) { B.x += ux * push; B.y += uy * push; }
+      }
     }
-    var bs = g.bullets, hr = C.R + 4;
+    var bs = g.bullets, hr = C.R + 4, sr = hr + 9, h;
     for (i = bs.length - 1; i >= 0; i--) {
       var b = bs[i], dead = false;
       nx = b.x + b.vx * DT;
-      if (pointHit(walls, nx, b.y)) {
-        if (b.bn > 0) { b.bn--; b.vx = -b.vx; if (g.events) g.events.push({ k: 'bounce', x: b.x, y: b.y }); } else dead = true;
+      h = hitIdx(walls, nx, b.y);
+      if (h !== -2) {
+        if (hitWall(g, b, h)) dead = true;
+        else if (b.bn > 0) { b.bn--; b.vx = -b.vx; if (g.events) g.events.push({ k: 'bounce', x: b.x, y: b.y }); } else dead = true;
       } else b.x = nx;
-      ny = b.y + b.vy * DT;
-      if (!dead && pointHit(walls, b.x, ny)) {
-        if (b.bn > 0) { b.bn--; b.vy = -b.vy; if (g.events) g.events.push({ k: 'bounce', x: b.x, y: b.y }); } else dead = true;
-      } else if (!dead) b.y = ny;
+      if (!dead) {
+        ny = b.y + b.vy * DT;
+        h = hitIdx(walls, b.x, ny);
+        if (h !== -2) {
+          if (hitWall(g, b, h)) dead = true;
+          else if (b.bn > 0) { b.bn--; b.vy = -b.vy; if (g.events) g.events.push({ k: 'bounce', x: b.x, y: b.y }); } else dead = true;
+        } else b.y = ny;
+      }
       b.life -= DT;
       if (b.life <= 0) dead = true;
-      if (!dead) {
-        var e = g.tanks[1 - b.o];
-        if (e.hp > 0) {
-          dx = e.x - b.x; dy = e.y - b.y;
-          var sr = hr + 9;
-          if (e.sh > 0 && dx * dx + dy * dy < sr * sr) {
-            dead = true;
-            if (g.events) g.events.push({ k: 'block', x: b.x, y: b.y, o: b.o });
-          } else if (dx * dx + dy * dy < hr * hr) {
-            e.hp--; e.flash = 0.25; g.tanks[b.o].hits++; dead = true;
-            if (g.events) g.events.push({ k: e.hp > 0 ? 'hit' : 'kill', x: b.x, y: b.y, o: b.o, a: Math.atan2(b.vy, b.vx) });
-          }
+      if (dead) { if (g.events) g.events.push({ k: 'fizz', x: b.x, y: b.y }); }
+      else for (j = 0; j < n; j++) {
+        var e = T[j];
+        if (j === b.o || e.hp <= 0) continue;
+        dx = e.x - b.x; dy = e.y - b.y;
+        var dd = dx * dx + dy * dy;
+        if (e.sh > 0 && dd < sr * sr) {
+          dead = true;
+          if (g.events) g.events.push({ k: 'block', x: b.x, y: b.y, o: b.o });
+          break;
+        } else if (dd < hr * hr) {
+          e.hp--; e.flash = 0.25; T[b.o].hits++; dead = true;
+          if (g.events) g.events.push({ k: e.hp > 0 ? 'hit' : 'kill', x: b.x, y: b.y, o: b.o, v: j, a: Math.atan2(b.vy, b.vx) });
+          break;
         }
-      } else if (g.events) g.events.push({ k: 'fizz', x: b.x, y: b.y });
-      if (dead) { g.tanks[b.o].nb--; bs[i] = bs[bs.length - 1]; bs.pop(); }
+      }
+      if (dead) { T[b.o].nb--; bs[i] = bs[bs.length - 1]; bs.pop(); }
     }
     g.time += DT;
   }
 
-  // 19 observations for tank i. Also returns raw helpers in `info`.
+  // 19 observations for tank i, about its nearest living enemy. Also returns raw helpers in `info`.
   function observe(g, i, out, info) {
-    var t = g.tanks[i], e = g.tanks[1 - i], walls = g.walls;
-    var dx = e.x - t.x, dy = e.y - t.y, dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    var t = g.tanks[i], walls = g.walls, e = null, best = 1e18, k, dx, dy;
+    for (k = 0; k < g.tanks.length; k++) {
+      var c = g.tanks[k];
+      if (k === i || c.hp <= 0) continue;
+      dx = c.x - t.x; dy = c.y - t.y;
+      if (dx * dx + dy * dy < best) { best = dx * dx + dy * dy; e = c; }
+    }
+    if (!e) {
+      for (k = 0; k < C.NI; k++) out[k] = 0;
+      if (info) { info.dist = 0; info.bear = t.a; info.aimErr = 0; info.aimAng = t.t; info.see = false; info.bu = 0; info.ba = 0; info.bside = 0; }
+      return out;
+    }
+    dx = e.x - t.x; dy = e.y - t.y;
+    var dist = Math.sqrt(dx * dx + dy * dy) || 1;
     var bear = Math.atan2(dy, dx), rb = bear - t.a;
     var lead = dist / C.BSPEED;
     var aimAng = Math.atan2(dy + e.vy * lead, dx + e.vx * lead);
@@ -174,7 +220,7 @@
     out[4] = see ? 1 : -1;
     // most urgent incoming bullet
     var bu = 0, bbx = 0, bby = 0, bside = 0, bs = g.bullets;
-    for (var k = 0; k < bs.length; k++) {
+    for (k = 0; k < bs.length; k++) {
       var b = bs[k];
       if (b.o === i) continue;
       var px = b.x - t.x, py = b.y - t.y, pv = px * b.vx + py * b.vy;
@@ -210,8 +256,7 @@
     var NI = C.NI, NH = C.NH, NO = C.NO, k = 0, i, j, s;
     for (i = 0; i < NH; i++) { s = 0; for (j = 0; j < NI; j++) s += p[k++] * x[j]; hid[i] = s; }
     for (i = 0; i < NH; i++) hid[i] = Math.tanh(hid[i] + p[k++]);
-    for (i = 0; i < NO; i++) { s = 0; for (j = 0; j < NH; j++) s += p[k++] * hid[j]; outv[i] = s; }
-    for (i = 0; i < NO; i++) outv[i] = Math.tanh(outv[i]);
+    for (i = 0; i < NO; i++) { s = 0; for (j = 0; j < NH; j++) s += p[k++] * hid[j]; outv[i] = Math.tanh(s); }
   }
   function makePolicy(p) {
     var x = new Float64Array(C.NI), h = new Float64Array(C.NH), o = new Float64Array(C.NO);
@@ -239,6 +284,6 @@
     act.aim = clamp(wrap(ang - t.t) / (C.TURRET * C.DT), -1, 1);
   }
 
-  var api = { C: C, MAPS: MAPS, wrap: wrap, clamp: clamp, rng: rng, newGame: newGame, step: step, observe: observe, forward: forward, makePolicy: makePolicy, driveToward: driveToward, aimToward: aimToward, los: los, ray: ray, circHit: circHit };
+  var api = { C: C, MAPS: MAPS, wrap: wrap, clamp: clamp, rng: rng, newGame: newGame, alive: alive, step: step, observe: observe, forward: forward, makePolicy: makePolicy, driveToward: driveToward, aimToward: aimToward, los: los, ray: ray, circHit: circHit };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SIM = api;
 })(typeof self !== 'undefined' ? self : this);
