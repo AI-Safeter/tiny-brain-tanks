@@ -1,2 +1,4 @@
 *.zip
 *.log
+promo/*.mp4
+promo/.*

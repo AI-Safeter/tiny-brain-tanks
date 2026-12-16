@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>cover</title>
+<style>
+@font-face{font-family:"Bowlby One";src:url(../fonts/bowlby-one-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600;src:url(../fonts/ibm-plex-mono-latin-600-normal.woff2) format("woff2")}
+html,body{margin:0;background:#D9E1E8}canvas{display:block}
+</style></head><body><canvas id="c"></canvas>
+<script>
+// Cover art for store listings. ?w=1920&h=1080 (the top-left corner is kept clear for the portal's label).
+var q = new URLSearchParams(location.search), W = +q.get('w') || 1920, H = +q.get('h') || 1080;
+var cv = document.getElementById('c'); cv.width = W; cv.height = H;
+var c = cv.getContext('2d');
+var COL = { paper:'#EEF2F5', grid:'#D6DFE7', grid2:'#BCC9D5', ink:'#14213D', you:'#2356F6', bot:'#F0386B', bot2:'#12A36E', hi:'#FFC933' };
+var u = Math.min(W, H) / 800, wide = W / H > 1.3, tall = H / W > 1.3;
+function rr(x, y, w, h, r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function tank(x, y, a, t, s, col, shield){
+  c.save(); c.translate(x, y); c.scale(s, s);
+  if (shield) { c.fillStyle = 'rgba(255,201,51,0.3)'; c.strokeStyle = COL.hi; c.lineWidth = 4; c.beginPath(); c.arc(0,0,30,0,6.3); c.fill(); c.stroke(); }
+  c.rotate(a); c.lineWidth = 2.2; c.strokeStyle = COL.ink; c.lineJoin = 'round';
+  c.fillStyle = COL.ink; rr(-19,-17,38,9,3); c.fill(); rr(-19,8,38,9,3); c.fill();
+  c.fillStyle = col; rr(-16,-11,32,22,4); c.fill(); c.stroke();
+  c.rotate(t - a);
+  c.fillStyle = '#fff'; rr(4,-3.5,24,7,2); c.fill(); c.stroke();
+  c.fillStyle = col; c.beginPath(); c.arc(0,0,9,0,6.3); c.fill(); c.stroke();
+  c.restore();
+}
+function wall(x, y, w, h){
+  c.save(); c.beginPath(); c.rect(x,y,w,h); c.fillStyle = '#fff'; c.fill(); c.clip(); c.strokeStyle = COL.ink; c.lineWidth = 2.2*u;
+  for (var d=-h; d<w+h; d+=12*u){ c.beginPath(); c.moveTo(x+d,y+h); c.lineTo(x+d+h,y); c.stroke(); }
+  c.restore(); c.strokeStyle = COL.ink; c.lineWidth = 4*u; c.strokeRect(x,y,w,h);
+}
+function crate(x, y, s){
+  c.fillStyle = '#fff'; c.strokeStyle = COL.ink; c.lineWidth = 3.5*u; c.fillRect(x,y,s,s); c.strokeRect(x,y,s,s);
+  c.lineWidth = 2*u; c.strokeRect(x+s*0.15,y+s*0.15,s*0.7,s*0.7);
+  c.beginPath(); c.moveTo(x+s*0.15,y+s*0.15); c.lineTo(x+s*0.85,y+s*0.85); c.moveTo(x+s*0.85,y+s*0.15); c.lineTo(x+s*0.15,y+s*0.85); c.stroke();
+}
+function shell(x, y, a, col, s){
+  c.strokeStyle = col; c.globalAlpha = 0.35; c.lineWidth = 9*s; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x-Math.cos(a)*70*s, y-Math.sin(a)*70*s); c.lineTo(x,y); c.stroke(); c.globalAlpha = 1;
+  c.fillStyle = col; c.strokeStyle = COL.ink; c.lineWidth = 3*s; c.beginPath(); c.arc(x,y,10*s,0,6.3); c.fill(); c.stroke();
+}
+function brain(x, y, s){
+  // thought bubble with the bot's little network
+  var w = 250*s, h = 190*s;
+  c.fillStyle = COL.ink; rr(x+7*s,y+7*s,w,h,18*s); c.fill();
+  c.fillStyle = '#fff'; rr(x,y,w,h,18*s); c.fill(); c.strokeStyle = COL.ink; c.lineWidth = 4*s; c.stroke();
+  var L = [[0.18,[0.18,0.34,0.5,0.66,0.82]],[0.5,[0.26,0.5,0.74]],[0.82,[0.3,0.5,0.7]]], i, j, k;
+  var seed = 7; function rnd(){ seed = (seed*16807)%2147483647; return seed/2147483647; }
+  for (k=0;k<2;k++) for (i=0;i<L[k][1].length;i++) for (j=0;j<L[k+1][1].length;j++){
+    var v = rnd(); c.strokeStyle = v > 0.5 ? COL.bot : COL.you; c.globalAlpha = 0.25 + rnd()*0.7; c.lineWidth = (1+rnd()*4)*s;
+    c.beginPath(); c.moveTo(x+w*L[k][0], y+h*L[k][1][i]); c.lineTo(x+w*L[k+1][0], y+h*L[k+1][1][j]); c.stroke();
+  }
+  c.globalAlpha = 1;
+  for (k=0;k<3;k++) for (i=0;i<L[k][1].length;i++){
+    var v2 = rnd(); c.fillStyle = v2 > 0.6 ? COL.bot : v2 > 0.3 ? COL.you : '#fff';
+    c.beginPath(); c.arc(x+w*L[k][0], y+h*L[k][1][i], (k?15:11)*s, 0, 6.3); c.fill(); c.strokeStyle = COL.ink; c.lineWidth = 3*s; c.stroke();
+  }
+}
+function draw(){
+  c.fillStyle = COL.paper; c.fillRect(0,0,W,H);
+  var g = 40*u, x, y, n;
+  for (x=0,n=0; x<=W; x+=g,n++){ c.strokeStyle = n%5===0 ? COL.grid2 : COL.grid; c.lineWidth = (n%5===0 ? 2 : 1.2)*u; c.beginPath(); c.moveTo(x,0); c.lineTo(x,H); c.stroke(); }
+  for (y=0,n=0; y<=H; y+=g,n++){ c.strokeStyle = n%5===0 ? COL.grid2 : COL.grid; c.lineWidth = (n%5===0 ? 2 : 1.2)*u; c.beginPath(); c.moveTo(0,y); c.lineTo(W,y); c.stroke(); }
+  // layout by shape: [blue], [pink], [green], logo centre/width, bubble
+  var P = wide ? { b:[0.12,0.77], p:[0.85,0.34], g:[0.88,0.82], lx:0.48, ly:0.61, lw:0.47, bub:[0.44,0.06] }
+        : tall ? { b:[0.24,0.84], p:[0.74,0.32], g:[0.80,0.83], lx:0.5, ly:0.56, lw:0.86, bub:[0.40,0.04] }
+        :        { b:[0.17,0.85], p:[0.83,0.29], g:[0.85,0.86], lx:0.5, ly:0.56, lw:0.76, bub:[0.37,0.04], ts:3.5, bs:0.9 };
+  var bx = P.b[0]*W, by = P.b[1]*H, px = P.p[0]*W, py = P.p[1]*H, gx = P.g[0]*W, gy = P.g[1]*H;
+  // scenery
+  if (wide) { wall(0.30*W, 0.84*H, 0.22*W, 0.05*H); wall(0.93*W, 0.42*H, 0.035*W, 0.2*H); crate(0.62*W, 0.82*H, 80*u); crate(0.06*W, 0.40*H, 80*u); }
+  else if (tall) { wall(0.06*W, 0.33*H, 0.07*W, 0.13*H); wall(0.40*W, 0.90*H, 0.3*W, 0.03*H); crate(0.44*W, 0.76*H, 84*u); }
+  else { wall(0.05*W, 0.36*H, 0.06*W, 0.16*H); wall(0.36*W, 0.93*H, 0.3*W, 0.035*H); crate(0.46*W, 0.78*H, 76*u); }
+  // track marks behind the blue tank
+  var ab = Math.atan2(py-by, px-bx), ap = Math.atan2(by-py, bx-px), ag = Math.atan2(py-gy, px-gx);
+  c.fillStyle = 'rgba(20,33,61,0.10)';
+  for (n=1;n<14;n++) for (var sd=-1; sd<=1; sd+=2){
+    var tx = bx - Math.cos(ab-0.5)*n*26*u + Math.cos(ab-0.5+1.57)*sd*56*u, ty = by - Math.sin(ab-0.5)*n*26*u + Math.sin(ab-0.5+1.57)*sd*56*u;
+    c.fillRect(tx-7*u, ty-7*u, 14*u, 14*u);
+  }
+  var ts = (P.ts || (wide ? 5.4 : 4.6))*u;
+  // shells in flight
+  function along(x0,y0,x1,y1,f){ return [x0+(x1-x0)*f, y0+(y1-y0)*f]; }
+  var s1 = along(bx,by,px,py,0.19), s2 = along(bx,by,px,py,0.70), s3 = along(px,py,bx,by,0.24), s4 = along(gx,gy,px,py,0.42);
+  shell(s1[0], s1[1]-26*u, ab, COL.you, 1.5*u); shell(s2[0], s2[1]-26*u, ab, COL.you, 1.5*u);
+  shell(s3[0], s3[1]+34*u, ap, COL.bot, 1.5*u); shell(s4[0], s4[1], ag, COL.bot2, 1.5*u);
+  tank(gx, gy, ag+0.5, ag, ts*0.82, COL.bot2, false);
+  tank(px, py, ap+0.4, ap, ts, COL.bot, false);
+  tank(bx, by, ab-0.5, ab, ts*1.12, COL.you, true);
+  // the bot's brain, tethered to the pink tank
+  var bs = (P.bs || (wide ? 1.25 : 1.05))*u, bbx = P.bub[0]*W, bby = P.bub[1]*H;
+  c.fillStyle = '#fff'; c.strokeStyle = COL.ink; c.lineWidth = 3.5*u;
+  [[0.30,13],[0.52,18],[0.74,24]].forEach(function(d){ var q2 = along(px - 60*u, py - 100*u, bbx + 235*bs, bby + 185*bs, 1 - d[0]); c.beginPath(); c.arc(q2[0], q2[1], d[1]*bs, 0, 6.3); c.fill(); c.stroke(); });
+  brain(bbx, bby, bs);
+  // logo card
+  c.font = '100px "Bowlby One"'; var lw = P.lw*W, fs = 100 * lw * 0.88 / c.measureText('TINY BRAIN').width, lh = fs*2.45, lx = P.lx*W - lw/2, ly = P.ly*H - lh/2;
+  c.save(); c.translate(P.lx*W, P.ly*H); c.rotate(-0.035); c.translate(-P.lx*W, -P.ly*H);
+  c.fillStyle = COL.ink; c.fillRect(lx+14*u, ly+14*u, lw, lh);
+  c.fillStyle = '#fff'; c.fillRect(lx, ly, lw, lh); c.strokeStyle = COL.ink; c.lineWidth = 5*u; c.strokeRect(lx, ly, lw, lh);
+  c.textAlign = 'center'; c.font = fs+'px "Bowlby One"';
+  c.fillStyle = COL.ink; c.fillText('TINY BRAIN', P.lx*W, ly + fs*1.12);
+  c.fillStyle = COL.bot; c.fillText('TANKS', P.lx*W, ly + fs*2.14);
+  c.restore();
+}
+document.fonts.load('40px "Bowlby One"').then(function(){ draw(); document.title = 'ready'; });
+</script></body></html>
