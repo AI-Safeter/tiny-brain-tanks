@@ -93,7 +93,7 @@ if (!isMainThread) {
 
   const mkScs = (n, hofLen, r, allow3) => Array.from({ length: n }, () => {
     const three = allow3 && r() < 0.35;
-    const mkOpp = () => { const u = r(); return { kind: u < 0.05 ? 'turret' : u < 0.25 ? 'expert' : u < 0.42 ? 'rusher' : (hofLen > 0 && u > 0.6 ? 'hof' : 'script'), hof: Math.floor(r() * hofLen) }; };
+    const mkOpp = () => { const u = r(); return { kind: u < 0.05 ? 'turret' : u < 0.25 ? 'expert' : u < 0.42 ? 'rusher' : (hofLen > 0 && u > (H >= 40 ? 0.45 : 0.6) ? 'hof' : 'script'), hof: Math.floor(r() * hofLen) }; };
     let slots;
     if (three) { slots = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; } }
     else { const u = r(); slots = u < 0.35 ? [0, 1] : u < 0.7 ? [1, 0] : [[0, 2], [2, 0], [1, 2], [2, 1]][Math.floor(r() * 4)]; if (!allow3) slots = u < 0.5 ? [0, 1] : [1, 0]; }
@@ -118,7 +118,7 @@ if (!isMainThread) {
       ckpts.push({ gen: GEN0 + gen, f: +b.f.toFixed(4), win: b.win, lose: b.lose, p: Array.from(mean, (v) => +v.toFixed(4)) });
       if (gen % 10 === 0) console.log(`gen ${gen} bench f=${b.f.toFixed(3)} win=${b.win.toFixed(2)} lose=${b.lose.toFixed(2)} sigma=${(sigma.reduce((a, c) => a + c, 0) / NP).toFixed(3)} t=${((Date.now() - t0) / 1000).toFixed(0)}s`);
       if (gen === GENS) break;
-      if (gen > 0 && gen % 15 === 0) { hof.push(Array.from(mean)); if (hof.length > 8) hof.splice(Math.floor(rand() * 4), 1); }
+      if (gen > 0 && gen % 15 === 0) { hof.push(Array.from(mean)); if (hof.length > 8) hof.splice((WARM ? 1 : 0) + Math.floor(rand() * 4), 1); }
       const scs = mkScs(EPS, hof.length, rand, true);
       const pop = [];
       for (let i = 0; i < POP; i++) {

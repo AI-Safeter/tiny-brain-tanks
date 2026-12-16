@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Tiny Brain Tanks</title>
-<meta name="claude:search" content="Tiny Brain Tanks is a top-down tank duel game where the player fights a bot driven by a neural network with 100, 250 or 500 parameters depending on the difficulty. Play one against one or a three-way free-for-all with breakable crates. Four difficulty levels, Easy to Extreme Hard, pit you against snapshots of the bot from earlier and later in its training, and a side panel shows the network firing live. It looks like a lab notebook: graph paper, ink outlines, a blue tank against a pink one. Also a tank battle, tank war, or human versus AI arena shooter.">
+<meta name="claude:search" content="Tiny Brain Tanks is a top-down tank duel game where the player fights a bot driven by a neural network with 100 to 1000 parameters depending on the difficulty. Play one against one or a three-way free-for-all with breakable crates. Five difficulty levels, from Easy to one called You Cannot Beat This, pit you against snapshots of the bot from earlier and later in its training, and a side panel shows the network firing live. It looks like a lab notebook: graph paper, ink outlines, a blue tank against a pink one. Also a tank battle, tank war, or human versus AI arena shooter.">
 <style>
 /*FONTS*/
 :root{
@@ -39,7 +39,7 @@ var C = SIM.C, VW = 1240, VH = 640, AY = 40, AW = 960, AH = 600, PX = 960;
 var COL = { paper:'#EEF2F5', grid:'#D6DFE7', grid2:'#BCC9D5', ink:'#14213D', you:'#2356F6', bot:'#F0386B', bot2:'#12A36E', hi:'#FFC933', dim:'#6B7A90' };
 var DISPLAY = '"Bowlby One",Impact,"Arial Black",sans-serif', MONO = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
 var IN_LABELS = ['enemy left/right','enemy ahead','aim error','distance','line of sight','shell left/right','shell ahead','shell side','wall ahead','wall left','wall right','my shield ready','enemy shield up','my gun loaded','enemy strafing','enemy aiming at me','wall behind','wall far left','wall far right'];
-var DIFF = ['EASY','MEDIUM','HARD','EXTREME HARD'];
+var DIFF = ['EASY','MEDIUM','HARD','EXTREME HARD','YOU CANNOT BEAT THIS'];
 var OUT_LABELS = ['drive','steer','turret','fire','shield'];
 
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d'), wrapEl = document.getElementById('wrap');
@@ -361,7 +361,7 @@ function drawBrain(){
   text('BOT BRAIN', PX+18, 42, '20px '+DISPLAY, COL.ink);
   text(names[1], VW-18, 41, '600 12px '+MONO, COL.bot, 'right');
   var xi = PX+128, xh = PX+188, xo = PX+242, y0 = 86, i, j, k = 0, w, s, p = bot.p, x = bot.x, h = bot.h, o = bot.o;
-  function yi(n){ return y0 + n*22.5; } var NHh = h.length, hs = Math.min(46, 405/(NHh-1)), hy = y0 + (405 - hs*(NHh-1))/2, hr = NHh <= 5 ? 11 : NHh <= 10 ? 9 : 6.5;
+  function yi(n){ return y0 + n*22.5; } var NHh = h.length, hs = Math.min(46, 405/(NHh-1)), hy = y0 + (405 - hs*(NHh-1))/2, hr = NHh <= 5 ? 11 : NHh <= 10 ? 9 : NHh <= 20 ? 6.5 : 4.2;
   function yh(n){ return hy + n*hs; } function yo(n){ return y0 + 44 + n*74; }
   ctx.lineCap = 'butt';
   for (i=0;i<NHh;i++) for (j=0;j<C.NI;j++){
@@ -404,7 +404,7 @@ function drawOverlay(){
   } else if (state === 'intro') {
     c = card(340, 156);
     text(mode === 3 ? names[1]+' + '+names[2] : names[1], c.cx, c.y+36, '600 12px '+MONO, COL.dim, 'center');
-    text(DIFF[level], c.cx, c.y+(DIFF[level].length > 7 ? 96 : 102), (DIFF[level].length > 7 ? '30px ' : '46px ')+DISPLAY, COL.bot, 'center');
+    text(DIFF[level], c.cx, c.y+(DIFF[level].length > 7 ? 96 : 102), (DIFF[level].length > 14 ? '20px ' : DIFF[level].length > 7 ? '30px ' : '46px ')+DISPLAY, COL.bot, 'center');
     ctx.fillStyle = COL.hi; ctx.fillRect(c.x, c.y+146, 340*Math.min(1, stateT/2.6), 10);
     ctx.strokeStyle = COL.ink; ctx.lineWidth = 2.5; ctx.strokeRect(c.x, c.y, 340, 156);
   } else if (state === 'won' || state === 'lost') {
