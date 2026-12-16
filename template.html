@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Tiny Brain Tanks</title>
-<meta name="claude:search" content="Tiny Brain Tanks is a top-down tank duel game where the player fights a bot driven by a neural network with exactly 250 parameters. Play one against one or a three-way free-for-all with breakable crates. Ten levels pit you against snapshots of the bot from earlier and later in its training, and a side panel shows the network firing live. It looks like a lab notebook: graph paper, ink outlines, a blue tank against a pink one. Also a tank battle, tank war, or human versus AI arena shooter.">
+<meta name="claude:search" content="Tiny Brain Tanks is a top-down tank duel game where the player fights a bot driven by a neural network with exactly 250 parameters. Play one against one or a three-way free-for-all with breakable crates. Four difficulty levels, Easy to Godmode, pit you against snapshots of the bot from earlier and later in its training, and a side panel shows the network firing live. It looks like a lab notebook: graph paper, ink outlines, a blue tank against a pink one. Also a tank battle, tank war, or human versus AI arena shooter.">
 <style>
 /*FONTS*/
 :root{
@@ -39,6 +39,7 @@ var C = SIM.C, VW = 1240, VH = 640, AY = 40, AW = 960, AH = 600, PX = 960;
 var COL = { paper:'#EEF2F5', grid:'#D6DFE7', grid2:'#BCC9D5', ink:'#14213D', you:'#2356F6', bot:'#F0386B', bot2:'#12A36E', hi:'#FFC933', dim:'#6B7A90' };
 var DISPLAY = '"Bowlby One",Impact,"Arial Black",sans-serif', MONO = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
 var IN_LABELS = ['enemy left/right','enemy ahead','aim error','distance','line of sight','shell left/right','shell ahead','shell side','wall ahead','wall left','wall right','my shield ready','enemy shield up','my gun loaded','enemy strafing','enemy aiming at me','wall behind','wall far left','wall far right'];
+var DIFF = ['EASY','MEDIUM','HARD','GODMODE'];
 var OUT_LABELS = ['drive','steer','turret','fire','shield'];
 
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d'), wrapEl = document.getElementById('wrap');
@@ -351,7 +352,7 @@ function drawTop(){
     text(T.sh > 0 ? 'UP' : ready ? (usedTouch ? 'TAP' : 'SPACE') : Math.ceil(T.shcd)+'s', bx+bw/2, 24, '600 10px '+MONO, COL.ink, 'center');
   }
   for (var k=1, rx=AW-14; k<g.tanks.length; k++, rx-=186){ text(names[k], rx, 26, '600 13px '+MONO, TCOL[k], 'right'); pips(rx-72, 12, g.tanks[k].hp, TCOL[k], true); }
-  if (inGame) text('LEVEL '+(level+1)+' / '+LEVELS.length, AW/2, 26, '600 13px '+MONO, COL.ink, 'center');
+  if (inGame) text(DIFF[level], AW/2, 26, '600 13px '+MONO, COL.ink, 'center');
 }
 function actCol(v){ return v >= 0 ? COL.bot : COL.you; }
 function drawBrain(){
@@ -401,15 +402,14 @@ function drawOverlay(){
     text(usedTouch ? 'LEFT THUMB move     RIGHT TAP shield' : 'ARROWS move     SPACE shield', c.cx, c.y+248, '400 11px '+MONO, COL.dim, 'center');
   } else if (state === 'intro') {
     c = card(340, 156);
-    text('LEVEL '+(level+1)+' / '+LEVELS.length, c.cx, c.y+34, '600 12px '+MONO, COL.dim, 'center');
-    text(names[1], c.cx, c.y+94, '52px '+DISPLAY, COL.bot, 'center');
-    if (mode === 3) text('+ '+names[2], c.cx, c.y+124, '18px '+DISPLAY, COL.bot2, 'center');
+    text(mode === 3 ? names[1]+' + '+names[2] : names[1], c.cx, c.y+36, '600 12px '+MONO, COL.dim, 'center');
+    text(DIFF[level], c.cx, c.y+102, '46px '+DISPLAY, COL.bot, 'center');
     ctx.fillStyle = COL.hi; ctx.fillRect(c.x, c.y+146, 340*Math.min(1, stateT/2.6), 10);
     ctx.strokeStyle = COL.ink; ctx.lineWidth = 2.5; ctx.strokeRect(c.x, c.y, 340, 156);
   } else if (state === 'won' || state === 'lost') {
     c = card(400, 140); var won = state === 'won';
     text(won ? 'BRAIN BEATEN' : 'OUTSMARTED', c.cx, c.y+66, '38px '+DISPLAY, won ? COL.you : COL.bot, 'center');
-    prompt(go + (won ? (level+1 >= LEVELS.length ? 'FINISH' : 'FIGHT '+genName(LEVELS[level+1])) : 'TRY AGAIN'), c.cx, c.y+108);
+    prompt(go + (won ? (level+1 >= LEVELS.length ? 'FINISH' : 'NEXT: '+DIFF[level+1]) : 'TRY AGAIN'), c.cx, c.y+108);
   } else if (state === 'final') {
     c = card(400, 150);
     text('YOU WIN.', c.cx, c.y+74, '50px '+DISPLAY, COL.you, 'center');
