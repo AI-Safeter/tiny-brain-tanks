@@ -8,7 +8,9 @@ const c100=rd('ckpts100.json'),c250=rd('ckpts250b.json'),c500=rd('ckpts.json');
 const sm=smooth(c500),best=bestOf(c500);
 let mid=c500.findIndex((c,i)=>i>5&&sm[i]>=sm[0]+(sm[best]-sm[0])*0.5);if(mid<0||mid>=best)mid=Math.floor(best/2);
 const c1000=rd('ckpts1000.json');
-const levels=[pick(c100,bestOf(c100)),pick(c250,bestOf(c250)),pick(c500,mid),pick(c500,best),pick(c1000,bestOf(c1000))];
+// Easy uses a mid-training snapshot of the 100-parameter bot: its final one fights as well as the 250.
+const s100=smooth(c100);let easy=s100.findIndex(v=>v>=1.0);if(easy<0)easy=bestOf(c100);
+const levels=[pick(c100,easy),pick(c250,bestOf(c250)),pick(c500,mid),pick(c500,best),pick(c1000,bestOf(c1000))];
 console.log(levels.map(l=>`gen ${l.gen} f=${l.f} win=${l.win} params=${l.p.length}`).join('\n'));
 let html=fs.readFileSync('template.html','utf8');
 const b64=f=>fs.readFileSync('fonts/'+f).toString('base64');

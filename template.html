@@ -307,7 +307,7 @@ function pips(x, y, n, col, alignRight){
   }
 }
 function text(s, x, y, font, col, align){ ctx.font = font; ctx.fillStyle = col; ctx.textAlign = align || 'left'; ctx.fillText(s, x, y); }
-function genName(L){ return 'GEN ' + ('000'+L.gen).slice(-3); }
+function genName(L){ return 'GEN ' + (L.gen < 1000 ? ('000'+L.gen).slice(-3) : L.gen); }
 function card(w, h){
   var x = (AW-w)/2, y = AY + (AH-h)/2;
   ctx.fillStyle = COL.ink; ctx.fillRect(x+7, y+7, w, h);
@@ -410,7 +410,7 @@ function drawBrain(){
   for (j=0;j<NHh;j++) node(xh, yh(j), h[j], hr);
   for (j=0;j<C.NO;j++){ node(xo, yo(j), o[j], 11); text(OUT_LABELS[j], xo, yo(j)+27, '600 10px '+MONO, j>=3 && o[j]>0 ? COL.bot : COL.ink, 'center'); }
   text(String(p.length), PX+18, VH-24, '46px '+DISPLAY, COL.ink);
-  text('PARAMETERS', PX+140, VH-27, '600 12px '+MONO, COL.ink);
+  text('PARAMETERS', PX+32+ctx.measureText(String(p.length)).width, VH-27, '600 12px '+MONO, COL.ink);
 }
 function drawOverlay(){
   var c, L = LEVELS[level], go = usedTouch ? 'TAP TO ' : 'CLICK TO ';
