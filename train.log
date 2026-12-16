@@ -1,2 +1,0 @@
-gen 0 bench f=-1.234 win=0.00 lose=0.82 sigma=0.700 t=0s
-gen 10 bench f=-1.193 win=0.00 lose=0.85 sigma=0.647 t=11s
