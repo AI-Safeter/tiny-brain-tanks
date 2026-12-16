@@ -1,4 +1,4 @@
-// Trains the 100-parameter tank policy with a cross-entropy evolution strategy.
+// Trains the 250-parameter tank policy with a cross-entropy evolution strategy.
 // Opponents: scripted human-like bots with random skill + past champions (self-play).
 'use strict';
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
@@ -80,7 +80,7 @@ if (!isMainThread) {
     parentPort.postMessage(out);
   });
 } else {
-  const GENS = +process.argv[2] || 250, POP = 80, ELITE = 16, EPS = 10, NW = 4;
+  const GENS = +process.argv[2] || 250, POP = 120, ELITE = 24, EPS = 10, NW = 4;
   const rand = S.rng(20261216);
   const gauss = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
   const workers = Array.from({ length: NW }, () => new Worker(__filename));
