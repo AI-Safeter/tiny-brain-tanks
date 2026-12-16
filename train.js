@@ -1,4 +1,4 @@
-// Trains the 500-parameter tank policy with a cross-entropy evolution strategy.
+// Trains the 100/250/500-parameter tank policy with a cross-entropy evolution strategy.
 // Opponents: scripted human-like bots with random skill + past champions (self-play).
 'use strict';
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
@@ -81,7 +81,7 @@ if (!isMainThread) {
     parentPort.postMessage(out);
   });
 } else {
-  const GENS = +process.argv[2] || 250, POP = 120, ELITE = 24, EPS = 12, NW = 4;
+  const GENS = +process.argv[2] || 250, H = +process.argv[3] || 20, NP = 25 * H, WARM = process.argv[4] && process.argv[4] !== '-' ? process.argv[4] : null, OUT = process.argv[5] || 'ckpts.json', POP = 120, ELITE = 24, EPS = 12, NW = 4;
   const rand = S.rng(20261216);
   const gauss = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
   const workers = Array.from({ length: NW }, () => new Worker(__filename));
@@ -103,35 +103,40 @@ if (!isMainThread) {
   const bench = mkScs(40, 0, benchR, false);
 
   (async () => {
-    // warm start: the trained 500-parameter bot, widened to 500
-    const old = JSON.parse(fs.readFileSync(path.join(__dirname, 'ckpts250.json'))), GEN0 = old[old.length - 1].gen;
-    const oldBest = old.reduce((a, c) => (c.gen > 400 && c.f > a.f ? c : a), old[old.length - 1]);
-    let mean = Float64Array.from(S.widen(oldBest.p)), sigma = new Float64Array(C.NP).fill(0.1);
-    const hof = [Array.from(mean)], ckpts = [], t0 = Date.now();
+    // usage: node train.js GENS HIDDEN [WARM_FILE|-] [OUT_FILE]. A warm file's best late snapshot is widened to HIDDEN neurons.
+    let mean = new Float64Array(NP), GEN0 = 0;
+    const hof = [];
+    if (WARM) {
+      const old = JSON.parse(fs.readFileSync(path.join(__dirname, WARM))), last = old[old.length - 1], span = last.gen - old[0].gen;
+      const ob = old.reduce((a, c) => (c.gen - old[0].gen > span * 0.8 && c.f > a.f ? c : a), last);
+      GEN0 = last.gen; mean = Float64Array.from(S.widen(ob.p, H)); hof.push(Array.from(mean));
+    }
+    let sigma = new Float64Array(NP).fill(WARM ? 0.1 : 0.7);
+    const ckpts = [], t0 = Date.now();
     for (let gen = 0; gen <= GENS; gen++) {
       const b = (await runAll([Array.from(mean)], bench, []))[0];
       ckpts.push({ gen: GEN0 + gen, f: +b.f.toFixed(4), win: b.win, lose: b.lose, p: Array.from(mean, (v) => +v.toFixed(4)) });
-      if (gen % 10 === 0) console.log(`gen ${gen} bench f=${b.f.toFixed(3)} win=${b.win.toFixed(2)} lose=${b.lose.toFixed(2)} sigma=${(sigma.reduce((a, c) => a + c, 0) / C.NP).toFixed(3)} t=${((Date.now() - t0) / 1000).toFixed(0)}s`);
+      if (gen % 10 === 0) console.log(`gen ${gen} bench f=${b.f.toFixed(3)} win=${b.win.toFixed(2)} lose=${b.lose.toFixed(2)} sigma=${(sigma.reduce((a, c) => a + c, 0) / NP).toFixed(3)} t=${((Date.now() - t0) / 1000).toFixed(0)}s`);
       if (gen === GENS) break;
       if (gen > 0 && gen % 15 === 0) { hof.push(Array.from(mean)); if (hof.length > 8) hof.splice(Math.floor(rand() * 4), 1); }
       const scs = mkScs(EPS, hof.length, rand, true);
       const pop = [];
       for (let i = 0; i < POP; i++) {
-        const p = new Array(C.NP);
-        for (let j = 0; j < C.NP; j++) p[j] = mean[j] + sigma[j] * gauss();
+        const p = new Array(NP);
+        for (let j = 0; j < NP; j++) p[j] = mean[j] + sigma[j] * gauss();
         pop.push(p);
       }
       const res = await runAll(pop, scs, hof);
       const idx = res.map((r, i) => i).sort((a, b2) => res[b2].f - res[a].f).slice(0, ELITE);
-      const extra = Math.max(0.01, 0.03 - gen * 0.0001);
-      for (let j = 0; j < C.NP; j++) {
+      const extra = (WARM ? Math.max(0.01, 0.03 - gen * 0.0001) : Math.max(0.01, 0.12 - gen * 0.0008));
+      for (let j = 0; j < NP; j++) {
         let m = 0; for (const i of idx) m += pop[i][j]; m /= ELITE;
         let v = 0; for (const i of idx) v += (pop[i][j] - m) ** 2; v /= ELITE;
         mean[j] = 0.3 * mean[j] + 0.7 * m;
         sigma[j] = 0.3 * sigma[j] + 0.7 * Math.sqrt(v + extra * extra);
       }
     }
-    fs.writeFileSync(path.join(__dirname, 'ckpts.json'), JSON.stringify(ckpts));
+    fs.writeFileSync(path.join(__dirname, OUT), JSON.stringify(ckpts));
     console.log('done', ((Date.now() - t0) / 1000).toFixed(0) + 's');
     workers.forEach((w) => w.terminate());
   })();

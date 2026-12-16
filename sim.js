@@ -1,4 +1,4 @@
-// Deterministic tank battle simulation (2 or 3 tanks, free-for-all) + 500-parameter policy network.
+// Deterministic tank battle simulation (2 or 3 tanks, free-for-all) + policy network (100, 250 or 500 parameters).
 // Shared by the trainer (Node) and the game (browser).
 (function (root) {
   'use strict';
@@ -251,15 +251,15 @@
     return out;
   }
 
-  // p: 500 params = W1[20x19] b1[20] W2[5x20]. Fills hid (20) and outv (5).
+  // p: 25*H params = W1[Hx19] b1[H] W2[5xH], H = hid.length (4, 10 or 20 hidden neurons = 100, 250 or 500 params).
   function forward(p, x, hid, outv) {
-    var NI = C.NI, NH = C.NH, NO = C.NO, k = 0, i, j, s;
+    var NI = C.NI, NH = hid.length, NO = C.NO, k = 0, i, j, s;
     for (i = 0; i < NH; i++) { s = 0; for (j = 0; j < NI; j++) s += p[k++] * x[j]; hid[i] = s; }
     for (i = 0; i < NH; i++) hid[i] = Math.tanh(hid[i] + p[k++]);
     for (i = 0; i < NO; i++) { s = 0; for (j = 0; j < NH; j++) s += p[k++] * hid[j]; outv[i] = Math.tanh(s); }
   }
   function makePolicy(p) {
-    var x = new Float64Array(C.NI), h = new Float64Array(C.NH), o = new Float64Array(C.NO);
+    var x = new Float64Array(C.NI), h = new Float64Array(p.length / 25), o = new Float64Array(C.NO);
     var act = { thr: 0, turn: 0, aim: 0, fire: false, shield: false };
     return {
       x: x, h: h, o: o, p: p,
@@ -284,14 +284,12 @@
     act.aim = clamp(wrap(ang - t.t) / (C.TURRET * C.DT), -1, 1);
   }
 
-  // Widen a 250-parameter (10 hidden) policy to 500 (20 hidden). The new neurons start silent, so it plays identically.
-  function widen(p) {
-    var q = [], i, j;
-    for (i = 0; i < 190; i++) q.push(p[i]);
-    for (i = 0; i < 190; i++) q.push(0);
-    for (i = 0; i < 10; i++) q.push(p[190 + i]);
-    for (i = 0; i < 10; i++) q.push(0);
-    for (i = 0; i < 5; i++) { for (j = 0; j < 10; j++) q.push(p[200 + i * 10 + j]); for (j = 0; j < 10; j++) q.push(0); }
+  // Widen a policy to H2 hidden neurons. The new neurons start silent, so it plays identically.
+  function widen(p, H2) {
+    var H1 = p.length / 25, q = [], i, j;
+    for (i = 0; i < H2 * 19; i++) q.push(i < H1 * 19 ? p[i] : 0);
+    for (i = 0; i < H2; i++) q.push(i < H1 ? p[H1 * 19 + i] : 0);
+    for (i = 0; i < 5; i++) for (j = 0; j < H2; j++) q.push(j < H1 ? p[H1 * 20 + i * H1 + j] : 0);
     return q;
   }
 
