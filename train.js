@@ -11,8 +11,8 @@ const EP_TICKS = 25 * 60;
 // ---- scripted opponent -----------------------------------------------------
 function makeScripted(rand, kind) {
   const x = new Float64Array(C.NI), info = {}, act = { thr: 0, turn: 0, aim: 0, fire: false, shield: false };
-  const expert = kind === 'expert', skill = expert ? 1 : 1 - Math.pow(rand(), 2), playerLike = expert || rand() < 0.8, shThr = 0.45 + rand() * 0.4, shUse = expert || rand() < 0.9;
-  const pref = 140 + rand() * 280, dodge = kind === 'turret' ? 0 : playerLike ? skill : rand() * skill;
+  const rusher = kind === 'rusher', expert = kind === 'expert' || rusher, skill = expert ? 1 : 1 - Math.pow(rand(), 2), playerLike = expert || rand() < 0.8, shThr = 0.45 + rand() * 0.4, shUse = expert || rand() < 0.9;
+  const pref = rusher ? 70 : 140 + rand() * 280, dodge = kind === 'turret' ? 0 : playerLike ? skill : rand() * skill;
   const noiseAmp = playerLike ? 0 : 0.02 + (1 - skill) * 0.16, fireErr = playerLike ? 0.12 : 0.08 + rand() * 0.12;
   let strafe = rand() < 0.5 ? 1 : -1, strafeT = 0, noise = 0, noiseT = 0, detour = 0, detourT = 0;
   return {
@@ -36,7 +36,7 @@ function makeScripted(rand, kind) {
       if (want === null) { act.thr = 0; act.turn = 0; } else S.driveToward(t, want, act);
       S.aimToward(t, info.aimAng + noise, act);
       act.fire = info.see && Math.abs(info.aimErr + noise) < fireErr;
-      act.shield = shUse && info.bu > shThr;
+      act.shield = shUse && (info.bu > shThr || (rusher && info.dist < 260 && x[12] < 0));
       return act;
     }
   };
@@ -93,7 +93,7 @@ if (!isMainThread) {
 
   const mkScs = (n, hofLen, r, allow3) => Array.from({ length: n }, () => {
     const three = allow3 && r() < 0.35;
-    const mkOpp = () => { const u = r(); return { kind: u < 0.05 ? 'turret' : u < 0.3 ? 'expert' : (hofLen > 0 && u > 0.6 ? 'hof' : 'script'), hof: Math.floor(r() * hofLen) }; };
+    const mkOpp = () => { const u = r(); return { kind: u < 0.05 ? 'turret' : u < 0.25 ? 'expert' : u < 0.42 ? 'rusher' : (hofLen > 0 && u > 0.6 ? 'hof' : 'script'), hof: Math.floor(r() * hofLen) }; };
     let slots;
     if (three) { slots = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; } }
     else { const u = r(); slots = u < 0.35 ? [0, 1] : u < 0.7 ? [1, 0] : [[0, 2], [2, 0], [1, 2], [2, 1]][Math.floor(r() * 4)]; if (!allow3) slots = u < 0.5 ? [0, 1] : [1, 0]; }
