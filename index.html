@@ -355,13 +355,30 @@ function resize(){
 }
 window.addEventListener('resize', resize); resize();
 
-// ---------- portal SDK hooks (no-ops unless the CrazyGames SDK script is on the page)
+// ---------- CrazyGames SDK v3: loaded without blocking the game; everything is a no-op where it is unavailable
+var SDK = null, sdkMute = false, adMute = false;
+(function(){
+  try {
+    var sc = document.createElement('script'); sc.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+    sc.onload = function(){
+      try {
+        var k = window.CrazyGames.SDK;
+        Promise.resolve(k.init()).then(function(){
+          SDK = k;
+          try { sdkMute = !!(k.game.settings && k.game.settings.muteAudio); k.game.addSettingsChangeListener(function(st){ sdkMute = !!(st && st.muteAudio); }); } catch(e){}
+          if (state === 'play') CG.call('gameplayStart');
+        }).catch(function(){});
+      } catch(e){}
+    };
+    document.head.appendChild(sc);
+  } catch(e){}
+})();
 var CG = {
-  call: function(fn){ try { var s = window.CrazyGames && window.CrazyGames.SDK; if (s && s.game && s.game[fn]) s.game[fn](); } catch(e){} },
+  call: function(fn){ try { if (SDK && SDK.game && SDK.game[fn]) SDK.game[fn](); } catch(e){} },
   ad: function(done){
-    try { var s = window.CrazyGames && window.CrazyGames.SDK;
-      if (s && s.ad) { s.ad.requestAd('midgame', { adFinished: done, adError: done }); return; } } catch(e){}
-    done();
+    var fin = function(){ adMute = false; done(); };
+    try { if (SDK && SDK.ad) { SDK.ad.requestAd('midgame', { adStarted: function(){ adMute = true; }, adFinished: fin, adError: fin }); return; } } catch(e){}
+    fin();
   }
 };
 
@@ -381,14 +398,14 @@ function audioInit(){
   } catch(e){ ac = null; }
 }
 function tone(f0, f1, dur, vol, type){
-  if (!ac || save.mute) return;
+  if (!ac || save.mute || sdkMute || adMute) return;
   var t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
   o.type = type || 'square'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20,f1), t+dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t+dur);
   o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+dur+0.02);
 }
 function noise(dur, vol, freq){
-  if (!ac || save.mute) return;
+  if (!ac || save.mute || sdkMute || adMute) return;
   var t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
   s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(80, t+dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t+dur);
@@ -398,7 +415,7 @@ function noise(dur, vol, freq){
 // ---------- state
 var g = null, bot = null, demoBot = null, state = 'title', stateT = 0, level = 0;
 var parts = [], shake = 0, tries = 0, lastResult = null, paused = false;
-var keys = {}, mouse = { x: 600, y: 340, down: false }, touchMove = null, touchAim = null, lastAim = 0, usedTouch = false;
+var keys = {}, mouse = { x: 600, y: 340, down: false }, touchMove = null, touchAim = null, lastAim = 0, usedTouch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 var pAct = { thr:0, turn:0, aim:0, fire:false, shield:false }, pObs = new Float64Array(C.NI), pInfo = {}, wantShield = false;
 var lastMap = -1, mode = save.mode === 3 ? 3 : 2, pols = [], names = [], TCOL = [COL.you, COL.bot, COL.bot2];
 function lv(){ return mode === 3 ? save.level3 : save.level; }
@@ -633,6 +650,14 @@ function drawArena(){
   for (i=0;i<parts.length;i++){ var p = parts[i]; ctx.globalAlpha = Math.min(1, p.life/p.max*1.5); ctx.fillStyle = p.col; ctx.fillRect(p.x-p.r, p.y-p.r, p.r*2, p.r*2); }
   ctx.globalAlpha = 1;
   for (i=0;i<g.tanks.length;i++){ var tk = g.tanks[i]; if (tk.hp > 0) text(names[i], Math.min(AW-30, Math.max(30, tk.x)), Math.max(12, tk.y-27), '600 10px '+MONO, TCOL[i], 'center'); }
+  // on-screen touch controls
+  if (usedTouch && state === 'play') {
+    var T0 = g.tanks[0], rdy = T0.shcd <= 0;
+    if (!touchMove) { ctx.globalAlpha = 0.3; ctx.strokeStyle = COL.ink; ctx.lineWidth = 2; ctx.setLineDash([6,6]); ctx.beginPath(); ctx.arc(120, AH-110, 46, 0, 6.283); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+    ctx.globalAlpha = T0.sh > 0 ? 0.5 : rdy ? 0.85 : 0.35; ctx.fillStyle = rdy || T0.sh > 0 ? COL.hi : '#fff'; ctx.strokeStyle = COL.ink; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(AW-110, AH-110, 52, 0, 6.283); ctx.fill(); ctx.stroke();
+    text(T0.sh > 0 ? 'UP' : rdy ? 'SHIELD' : Math.ceil(T0.shcd)+'s', AW-110, AH-105, '600 14px '+MONO, COL.ink, 'center'); ctx.globalAlpha = 1;
+  }
   // touch sticks
   [touchMove, touchAim].forEach(function(s, i){
     if (!s) return; var d = Math.min(46, Math.sqrt(s.dx*s.dx+s.dy*s.dy)), a = Math.atan2(s.dy, s.dx);
@@ -741,7 +766,7 @@ var hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(function(){ return { level: state === 'title' || state === 'final' ? save.level : level }; });
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 // test hook
-window.__game = { get state(){ return state; }, get g(){ return g; }, get level(){ return level; }, advance: advance };
+window.__game = { get state(){ return state; }, get g(){ return g; }, get level(){ return level; }, get sdk(){ return !!SDK; }, get sdkMute(){ return sdkMute; }, advance: advance };
 })();
 </script>
 </body>
