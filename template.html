@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Tiny Brain Tanks</title>
 <meta name="claude:search" content="Tiny Brain Tanks is a top-down tank duel game where the player fights a bot driven by a neural network with exactly 100 parameters. Eight levels pit you against snapshots of the bot from earlier and later in its training, and a side panel shows the network firing live. It looks like a lab notebook: graph paper, ink outlines, a blue tank against a pink one. Also a tank battle, tank war, or human versus AI arena shooter.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
+/*FONTS*/
 :root{
   /* Lab notebook: cool graph paper, ink outlines, two marker colours, one highlighter.
      Layout: one 1240x640 canvas = 960x600 arena + top score strip + right "Fig. 1" brain panel. */
@@ -94,6 +93,7 @@ var g = null, bot = null, demoBot = null, state = 'title', stateT = 0, level = 0
 var parts = [], shake = 0, tries = 0, lastResult = null, paused = false;
 var keys = {}, mouse = { x: 600, y: 340, down: false }, touchMove = null, touchAim = null, lastAim = 0, usedTouch = false;
 var pAct = { thr:0, turn:0, aim:0, fire:false, shield:false }, pObs = new Float64Array(C.NI), pInfo = {}, wantShield = false;
+var lastMap = -1;
 var bgCv = document.createElement('canvas'), marksCv = document.createElement('canvas');
 bgCv.width = AW*2; bgCv.height = AH*2; marksCv.width = AW; marksCv.height = AH;
 var marksCtx = marksCv.getContext('2d');
@@ -103,9 +103,6 @@ function buildMap(walls){
   c.fillStyle = COL.paper; c.fillRect(0,0,AW,AH);
   for (var x=0; x<=AW; x+=20){ c.strokeStyle = x%100===0 ? COL.grid2 : COL.grid; c.lineWidth = x%100===0 ? 1 : 0.6; c.beginPath(); c.moveTo(x,0); c.lineTo(x,AH); c.stroke(); }
   for (var y=0; y<=AH; y+=20){ c.strokeStyle = y%100===0 ? COL.grid2 : COL.grid; c.lineWidth = y%100===0 ? 1 : 0.6; c.beginPath(); c.moveTo(0,y); c.lineTo(AW,y); c.stroke(); }
-  c.font = '400 9px '+MONO; c.fillStyle = COL.grid2;
-  for (x=100; x<AW; x+=100) c.fillText(String(x), x+3, 11);
-  for (y=100; y<AH; y+=100) c.fillText(String(y), 3, y-3);
   walls.forEach(function(w){
     c.save(); c.beginPath(); c.rect(w[0],w[1],w[2],w[3]); c.fillStyle = '#fff'; c.fill(); c.clip();
     c.strokeStyle = COL.ink; c.lineWidth = 1.4;
@@ -124,7 +121,8 @@ function startDemo(){
 }
 function startLevel(){
   var L = LEVELS[level];
-  g = SIM.newGame(L.map, false, null); g.events = [];
+  var m; do { m = Math.floor(Math.random()*SIM.MAPS.length); } while (m === lastMap); lastMap = m;
+  g = SIM.newGame(m, false, null); g.events = [];
   bot = SIM.makePolicy(L.p); demoBot = null; parts = []; shake = 0;
   buildMap(g.walls); state = 'intro'; stateT = 0;
   lastAim = 0; touchAim = null; touchMove = null;
@@ -338,27 +336,26 @@ function drawTop(){
   var L = LEVELS[inGame ? level : LEVELS.length-1];
   text(genName(L), AW-14, 26, '600 13px '+MONO, COL.bot, 'right');
   pips(AW-86, 12, g.tanks[1].hp, COL.bot, true);
-  text(inGame ? 'LEVEL '+(level+1)+' / '+LEVELS.length : 'EXHIBITION: TWO BRAINS SPARRING', AW/2, 26, '600 13px '+MONO, COL.ink, 'center');
+  if (inGame) text('LEVEL '+(level+1)+' / '+LEVELS.length, AW/2, 26, '600 13px '+MONO, COL.ink, 'center');
 }
 function actCol(v){ return v >= 0 ? COL.bot : COL.you; }
 function drawBrain(){
   ctx.fillStyle = '#fff'; ctx.fillRect(PX, 0, VW-PX, VH); ctx.fillStyle = COL.ink; ctx.fillRect(PX, 0, 2, VH);
   var L = LEVELS[(state === 'title' || state === 'final') ? LEVELS.length-1 : level];
-  text('FIG. 1', PX+18, 27, '600 11px '+MONO, COL.dim);
-  text('THE BOT’S BRAIN', PX+18, 52, '18px '+DISPLAY, COL.ink);
-  text('live, every weight drawn', PX+18, 70, '400 10px '+MONO, COL.dim);
-  var xi = PX+124, xh = PX+184, xo = PX+232, y0 = 98, i, j, k = 0, p = bot.p, x = bot.x, h = bot.h, o = bot.o;
-  function yi(n){ return y0 + n*20; } function yh(n){ return y0 + 32 + n*44; } function yo(n){ return y0 + 22 + n*47; }
+  text('BOT BRAIN', PX+18, 42, '20px '+DISPLAY, COL.ink);
+  text(genName(L), VW-18, 41, '600 12px '+MONO, COL.bot, 'right');
+  var xi = PX+128, xh = PX+188, xo = PX+242, y0 = 86, i, j, k = 0, w, s, p = bot.p, x = bot.x, h = bot.h, o = bot.o;
+  function yi(n){ return y0 + n*33; } function yh(n){ return y0 + 66 + n*66; } function yo(n){ return y0 + 44 + n*74; }
   ctx.lineCap = 'butt';
   for (i=0;i<C.NH;i++) for (j=0;j<C.NI;j++){
-    var w = p[k++], s = Math.abs(w*x[j]);
-    ctx.strokeStyle = w >= 0 ? COL.bot : COL.you; ctx.globalAlpha = 0.07 + Math.min(0.8, s*0.7); ctx.lineWidth = 0.5 + Math.min(2.5, Math.abs(w)*1.1);
+    w = p[k++]; s = Math.abs(w*x[j]);
+    ctx.strokeStyle = w >= 0 ? COL.bot : COL.you; ctx.globalAlpha = 0.07 + Math.min(0.8, s*0.7); ctx.lineWidth = 0.5 + Math.min(3, Math.abs(w)*1.2);
     ctx.beginPath(); ctx.moveTo(xi, yi(j)); ctx.lineTo(xh, yh(i)); ctx.stroke();
   }
   k += C.NH;
   for (i=0;i<C.NO;i++) for (j=0;j<C.NH;j++){
     w = p[k++]; s = Math.abs(w*h[j]);
-    ctx.strokeStyle = w >= 0 ? COL.bot : COL.you; ctx.globalAlpha = 0.07 + Math.min(0.8, s*0.7); ctx.lineWidth = 0.5 + Math.min(2.5, Math.abs(w)*1.1);
+    ctx.strokeStyle = w >= 0 ? COL.bot : COL.you; ctx.globalAlpha = 0.07 + Math.min(0.8, s*0.7); ctx.lineWidth = 0.5 + Math.min(3, Math.abs(w)*1.2);
     ctx.beginPath(); ctx.moveTo(xh, yh(j)); ctx.lineTo(xo, yo(i)); ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -367,55 +364,36 @@ function drawBrain(){
     ctx.fillStyle = actCol(v); ctx.globalAlpha = Math.min(1, Math.abs(v)); ctx.beginPath(); ctx.arc(nx, ny, r, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
     ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.5; ctx.stroke();
   }
-  for (j=0;j<C.NI;j++){ node(xi, yi(j), x[j], 6); text(IN_LABELS[j], xi-12, yi(j)+3, '400 9.5px '+MONO, COL.ink, 'right'); }
-  for (j=0;j<C.NH;j++) node(xh, yh(j), h[j], 8);
-  for (j=0;j<C.NO;j++){ node(xo, yo(j), o[j], 8); text(OUT_LABELS[j], xo, yo(j)+22, '600 9.5px '+MONO, j>=3 && o[j]>0 ? COL.bot : COL.ink, 'center'); }
-  var y = 372;
-  ctx.fillStyle = COL.ink; ctx.fillRect(PX+18, y, VW-PX-36, 1.5);
-  text('13 inputs → 5 neurons → 5 outputs', PX+18, y+20, '400 10px '+MONO, COL.dim);
-  text('100', PX+18, y+66, '40px '+DISPLAY, COL.ink);
-  text('parameters.', PX+112, y+50, '600 11px '+MONO, COL.ink); text('That is all of it.', PX+112, y+65, '400 11px '+MONO, COL.ink);
-  y += 92;
-  function row(lbl, val, col){ text(lbl, PX+18, y, '400 10.5px '+MONO, COL.dim); text(val, VW-18, y, '600 10.5px '+MONO, col || COL.ink, 'right'); y += 19; }
-  row('SNAPSHOT', genName(L), COL.bot);
-  row('TRAINING', L.gen + ' generations');
-  row('SPARRING WIN RATE', Math.round(L.win*100) + '%');
-  row('RED LINK / BLUE LINK', 'excite / inhibit');
-  y = VH-74; ctx.fillStyle = COL.ink; ctx.fillRect(PX+18, y, VW-PX-36, 1.5); y += 19;
-  if (usedTouch) { text('LEFT THUMB  drive', PX+18, y, '400 10.5px '+MONO, COL.ink); text('RIGHT TAP   shield, 10 s recharge', PX+18, y+17, '400 10.5px '+MONO, COL.ink); }
-  else { text('ARROWS drive, guns are automatic', PX+18, y, '400 10.5px '+MONO, COL.ink); text('SPACE  shield, 10 s recharge', PX+18, y+17, '400 10.5px '+MONO, COL.ink); }
-  text('P pause   M sound ' + (save.mute ? 'off' : 'on'), PX+18, y+34, '400 10.5px '+MONO, COL.dim);
+  for (j=0;j<C.NI;j++){ node(xi, yi(j), x[j], 7); text(IN_LABELS[j], xi-14, yi(j)+3.5, '400 10px '+MONO, COL.ink, 'right'); }
+  for (j=0;j<C.NH;j++) node(xh, yh(j), h[j], 11);
+  for (j=0;j<C.NO;j++){ node(xo, yo(j), o[j], 11); text(OUT_LABELS[j], xo, yo(j)+27, '600 10px '+MONO, j>=3 && o[j]>0 ? COL.bot : COL.ink, 'center'); }
+  text('100', PX+18, VH-24, '46px '+DISPLAY, COL.ink);
+  text('PARAMETERS', PX+128, VH-27, '600 12px '+MONO, COL.ink);
 }
 function drawOverlay(){
   var c, L = LEVELS[level], go = usedTouch ? 'TAP TO ' : 'CLICK TO ';
   if (state === 'title') {
-    c = card(560, 268);
-    text('TINY BRAIN', c.cx, c.y+72, '54px '+DISPLAY, COL.ink, 'center');
-    text('TANKS', c.cx, c.y+128, '54px '+DISPLAY, COL.bot, 'center');
-    wrapText('The bot is a neural network with 100 parameters. Fight it at eight points in its training, from clueless to cunning.', c.cx, c.y+162, 470, 17, '400 12px '+MONO, COL.ink);
-    prompt(go + (save.level > 0 ? 'CONTINUE AT LEVEL '+(save.level+1) : 'START'), c.cx, c.y+232);
-    if (save.level > 0) text('press 1 to start over from level 1', c.cx, c.y+254, '400 10px '+MONO, COL.dim, 'center');
+    c = card(520, 236);
+    text('TINY BRAIN', c.cx, c.y+76, '54px '+DISPLAY, COL.ink, 'center');
+    text('TANKS', c.cx, c.y+132, '54px '+DISPLAY, COL.bot, 'center');
+    prompt(go + (save.level > 0 ? 'CONTINUE LEVEL '+(save.level+1) : 'START'), c.cx, c.y+176);
+    text(usedTouch ? 'LEFT THUMB move     RIGHT TAP shield' : 'ARROWS move     SPACE shield', c.cx, c.y+210, '400 11px '+MONO, COL.dim, 'center');
   } else if (state === 'intro') {
-    c = card(440, 196);
-    text('LEVEL '+(level+1)+' OF '+LEVELS.length, c.cx, c.y+32, '600 12px '+MONO, COL.dim, 'center');
-    text(genName(L), c.cx, c.y+88, '52px '+DISPLAY, COL.bot, 'center');
-    wrapText(L.gen === 0 ? 'Untrained. Every weight is still zero.' : 'Trained for '+L.gen+' generations. Beats its sparring partners '+Math.round(L.win*100)+'% of the time.', c.cx, c.y+118, 370, 17, '400 12px '+MONO, COL.ink);
-    text('First to 5 hits. Guns are automatic. Both tanks have a shield.', c.cx, c.y+160, '400 11px '+MONO, COL.dim, 'center');
-    ctx.fillStyle = COL.hi; ctx.fillRect(c.x, c.y+186, 440*Math.min(1, stateT/2.6), 10);
-    ctx.strokeStyle = COL.ink; ctx.lineWidth = 2.5; ctx.strokeRect(c.x, c.y, 440, 196);
+    c = card(340, 140);
+    text('LEVEL '+(level+1)+' / '+LEVELS.length, c.cx, c.y+34, '600 12px '+MONO, COL.dim, 'center');
+    text(genName(L), c.cx, c.y+96, '52px '+DISPLAY, COL.bot, 'center');
+    ctx.fillStyle = COL.hi; ctx.fillRect(c.x, c.y+130, 340*Math.min(1, stateT/2.6), 10);
+    ctx.strokeStyle = COL.ink; ctx.lineWidth = 2.5; ctx.strokeRect(c.x, c.y, 340, 140);
   } else if (state === 'won' || state === 'lost') {
-    c = card(440, 212); var r = lastResult, won = state === 'won';
-    text(won ? 'BRAIN BEATEN' : 'OUTSMARTED', c.cx, c.y+62, '38px '+DISPLAY, won ? COL.you : COL.bot, 'center');
-    text(won ? genName(L)+' is down. The next one trained longer.' : genName(L)+' got you. It has '+r.botHp+' of 5 hull left.', c.cx, c.y+92, '400 12px '+MONO, COL.ink, 'center');
-    text('TIME '+r.time.toFixed(1)+'s    ACCURACY '+r.acc+'%    HULL '+r.hp+'/5', c.cx, c.y+126, '600 12px '+MONO, COL.ink, 'center');
-    prompt(go + (won ? (level+1 >= LEVELS.length ? 'FINISH' : 'FIGHT '+genName(LEVELS[level+1])) : 'TRY AGAIN'), c.cx, c.y+174);
+    c = card(400, 140); var won = state === 'won';
+    text(won ? 'BRAIN BEATEN' : 'OUTSMARTED', c.cx, c.y+66, '38px '+DISPLAY, won ? COL.you : COL.bot, 'center');
+    prompt(go + (won ? (level+1 >= LEVELS.length ? 'FINISH' : 'FIGHT '+genName(LEVELS[level+1])) : 'TRY AGAIN'), c.cx, c.y+108);
   } else if (state === 'final') {
-    c = card(520, 220);
-    text('YOU WIN.', c.cx, c.y+70, '50px '+DISPLAY, COL.you, 'center');
-    wrapText('You beat all eight snapshots, including the fully trained brain. Roughly 86 billion neurons defeated 10. It was closer than it should have been.', c.cx, c.y+104, 440, 17, '400 12px '+MONO, COL.ink);
-    prompt(go + 'PLAY AGAIN', c.cx, c.y+186);
+    c = card(400, 150);
+    text('YOU WIN.', c.cx, c.y+74, '50px '+DISPLAY, COL.you, 'center');
+    prompt(go + 'PLAY AGAIN', c.cx, c.y+116);
   }
-  if (paused && state === 'play') { c = card(300, 110); text('PAUSED', c.cx, c.y+56, '34px '+DISPLAY, COL.ink, 'center'); text('press P or click to resume', c.cx, c.y+84, '400 11px '+MONO, COL.dim, 'center'); }
+  if (paused && state === 'play') { c = card(260, 90); text('PAUSED', c.cx, c.y+58, '34px '+DISPLAY, COL.ink, 'center'); }
 }
 
 // ---------- loop

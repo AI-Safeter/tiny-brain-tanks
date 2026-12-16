@@ -7,4 +7,4 @@ Top-down tank duel against a bot driven by a neural network with exactly 100 par
 - `train.js` — trains the bot with a cross-entropy evolution strategy (`node train.js 400`), writes `ckpts.json`.
 - `template.html` + `build.js` — `node build.js` picks 8 training snapshots and writes `index.html`.
 
-Controls: arrow keys drive, the gun aims and fires by itself, Space raises a 2-second shield (10 s recharge); the bot has one too.
+Controls: arrow keys drive, the gun aims and fires by itself, Space raises a 2-second shield (10 s recharge); the bot has one too. 12 maps, picked at random each round.
